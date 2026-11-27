@@ -1,3 +1,5 @@
+import { env } from "@/lib/env"
+
 const BANNER_STYLES = {
   info: "border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-200",
   warning:
@@ -10,9 +12,7 @@ const BANNER_STYLES = {
  * Full-width top system banner displaying environment status or a custom message.
  */
 const SystemBanner = ({ message, type = "info" }) => {
-  const appName = import.meta.env.VITE_APP_NAME || "PulseWorks AI"
-  const appEnv = import.meta.env.VITE_APP_ENV || "development"
-  const displayMessage = message ?? `${appName} | ${appEnv}`
+  const displayMessage = message ?? `${env.appName} | ${env.appEnv}`
   const variantClasses = BANNER_STYLES[type] ?? BANNER_STYLES.info
 
   return (

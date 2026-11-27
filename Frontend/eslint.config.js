@@ -31,4 +31,13 @@ export default defineConfig([
       'no-unused-vars': ['error', { varsIgnorePattern: '^React$' }],
     },
   },
+  {
+    files: ['src/context/**/*.jsx'],
+    rules: {
+      'react-refresh/only-export-components': [
+        'error',
+        { allowExportNames: ['useTasks'] },
+      ],
+    },
+  },
 ])

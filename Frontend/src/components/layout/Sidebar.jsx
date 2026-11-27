@@ -1,20 +1,12 @@
+import { NavLink } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import {
-  CheckSquare,
-  LayoutDashboard,
-  Paperclip,
-  Settings,
-  Users,
-  X,
-} from "lucide-react"
+import { BarChart3, CheckSquare, Settings, X } from "lucide-react"
 
 const NAV_ITEMS = [
-  { label: "Dashboard", href: "#dashboard", icon: LayoutDashboard, active: true },
-  { label: "Tasks", href: "#tasks", icon: CheckSquare, active: false },
-  { label: "Attachments", href: "#attachments", icon: Paperclip, active: false },
-  { label: "Team", href: "#team", icon: Users, active: false },
-  { label: "Settings", href: "#settings", icon: Settings, active: false },
+  { label: "Tasks", to: "/tasks", icon: CheckSquare },
+  { label: "Analytics", to: "/analytics", icon: BarChart3 },
+  { label: "Settings", to: "/settings", icon: Settings },
 ]
 
 /**
@@ -34,8 +26,10 @@ const Sidebar = ({ isOpen = false, onClose }) => {
       <aside
         aria-label="Sidebar navigation"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-border bg-sidebar text-sidebar-foreground transition-transform duration-200 ease-in-out md:sticky md:top-14 md:z-10 md:h-[calc(100vh-3.5rem)] md:translate-x-0",
-          isOpen ? "translate-x-0" : "-translate-x-full"
+          "fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-border bg-sidebar text-sidebar-foreground transition-[transform,visibility] duration-200 ease-in-out md:sticky md:top-14 md:z-10 md:h-[calc(100vh-3.5rem)] md:translate-x-0 md:visible md:pointer-events-auto",
+          isOpen
+            ? "translate-x-0 visible pointer-events-auto"
+            : "-translate-x-full invisible pointer-events-none"
         )}
       >
         <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4 md:hidden">
@@ -52,21 +46,23 @@ const Sidebar = ({ isOpen = false, onClose }) => {
         </div>
 
         <nav className="flex flex-1 flex-col gap-1 p-3">
-          {NAV_ITEMS.map(({ label, href, icon: Icon, active }) => (
-            <a
+          {NAV_ITEMS.map(({ label, to, icon: Icon }) => (
+            <NavLink
               key={label}
-              href={href}
+              to={to}
               onClick={onClose}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                active
-                  ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                  : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-              )}
+              className={({ isActive }) =>
+                cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                  isActive
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                    : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                )
+              }
             >
               <Icon className="size-4 shrink-0" />
               <span>{label}</span>
-            </a>
+            </NavLink>
           ))}
         </nav>
       </aside>

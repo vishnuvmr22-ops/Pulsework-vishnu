@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { env } from "@/lib/env"
 import { Activity, Menu, X } from "lucide-react"
 
 /**
@@ -25,7 +26,7 @@ const Navbar = ({ isSidebarOpen = false, onToggleSidebar }) => {
             <Activity className="size-4" />
           </span>
           <span className="text-base font-semibold tracking-tight">
-            PulseWorks AI
+            {env.appName}
           </span>
         </div>
       </div>

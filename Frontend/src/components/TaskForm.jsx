@@ -57,10 +57,15 @@ const TaskForm = ({ onAddTask }) => {
             type="text"
             placeholder="e.g. Deploy worker queue"
             aria-invalid={Boolean(errors.title)}
+            aria-describedby={errors.title ? "task-title-error" : undefined}
             {...register("title")}
           />
           {errors.title && (
-            <p className="text-xs text-red-600 dark:text-red-400">
+            <p
+              id="task-title-error"
+              role="alert"
+              className="text-xs text-red-600 dark:text-red-400"
+            >
               {errors.title.message}
             </p>
           )}
@@ -72,10 +77,15 @@ const TaskForm = ({ onAddTask }) => {
             id="task-dueDate"
             type="date"
             aria-invalid={Boolean(errors.dueDate)}
+            aria-describedby={errors.dueDate ? "task-dueDate-error" : undefined}
             {...register("dueDate")}
           />
           {errors.dueDate && (
-            <p className="text-xs text-red-600 dark:text-red-400">
+            <p
+              id="task-dueDate-error"
+              role="alert"
+              className="text-xs text-red-600 dark:text-red-400"
+            >
               {errors.dueDate.message}
             </p>
           )}
@@ -89,10 +99,17 @@ const TaskForm = ({ onAddTask }) => {
           type="text"
           placeholder="Describe the task scope (at least 10 characters)"
           aria-invalid={Boolean(errors.description)}
+          aria-describedby={
+            errors.description ? "task-description-error" : undefined
+          }
           {...register("description")}
         />
         {errors.description && (
-          <p className="text-xs text-red-600 dark:text-red-400">
+          <p
+            id="task-description-error"
+            role="alert"
+            className="text-xs text-red-600 dark:text-red-400"
+          >
             {errors.description.message}
           </p>
         )}
@@ -105,6 +122,9 @@ const TaskForm = ({ onAddTask }) => {
             id="task-priority"
             className={SELECT_CLASSES}
             aria-invalid={Boolean(errors.priority)}
+            aria-describedby={
+              errors.priority ? "task-priority-error" : undefined
+            }
             {...register("priority")}
           >
             <option value="low">Low</option>
@@ -112,7 +132,11 @@ const TaskForm = ({ onAddTask }) => {
             <option value="high">High</option>
           </select>
           {errors.priority && (
-            <p className="text-xs text-red-600 dark:text-red-400">
+            <p
+              id="task-priority-error"
+              role="alert"
+              className="text-xs text-red-600 dark:text-red-400"
+            >
               {errors.priority.message}
             </p>
           )}
@@ -124,6 +148,7 @@ const TaskForm = ({ onAddTask }) => {
             id="task-status"
             className={SELECT_CLASSES}
             aria-invalid={Boolean(errors.status)}
+            aria-describedby={errors.status ? "task-status-error" : undefined}
             {...register("status")}
           >
             <option value="todo">To Do</option>
@@ -131,7 +156,11 @@ const TaskForm = ({ onAddTask }) => {
             <option value="done">Done</option>
           </select>
           {errors.status && (
-            <p className="text-xs text-red-600 dark:text-red-400">
+            <p
+              id="task-status-error"
+              role="alert"
+              className="text-xs text-red-600 dark:text-red-400"
+            >
               {errors.status.message}
             </p>
           )}
