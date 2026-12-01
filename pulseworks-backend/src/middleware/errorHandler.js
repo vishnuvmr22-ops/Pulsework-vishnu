@@ -1,3 +1,4 @@
+import multer from "multer"
 import { ZodError } from "zod"
 import env from "../config/env.js"
 
@@ -47,6 +48,20 @@ export const errorHandler = (err, _req, res, _next) => {
   ) {
     statusCode = 400
     message = "Invalid JSON payload"
+  } else if (err instanceof multer.MulterError || err.name === "MulterError") {
+    if (err.code === "LIMIT_FILE_SIZE") {
+      statusCode = 413
+      message = "File too large. Maximum allowed size is 5 MB."
+    } else if (err.code === "LIMIT_UNEXPECTED_FILE" || err.code === "LIMIT_FILE_COUNT") {
+      statusCode = 400
+      message = "Only one image file is allowed in the 'file' field."
+    } else {
+      statusCode = 400
+      message = err.message || "Invalid file upload"
+    }
+  } else if (err.name === "CloudinaryError") {
+    statusCode = 502
+    message = "Image storage service failed. Please try again later."
   } else if (err.name === "CorsError" || statusCode === 403) {
     statusCode = 403
     message = err.message || "Origin not allowed by CORS"

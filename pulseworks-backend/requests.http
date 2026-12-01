@@ -1,5 +1,6 @@
 @baseUrl = http://localhost:5000
 @taskId = REPLACE_WITH_TASK_ID
+@attachmentId = REPLACE_WITH_ATTACHMENT_ID
 @userId = REPLACE_WITH_USER_ID
 
 ### 1. Health check (check response headers for Helmet & RateLimit)
@@ -106,3 +107,17 @@ Content-Type: application/json
 ### 16. Blocked CORS Origin -> 403
 GET {{baseUrl}}/api/tasks
 Origin: http://evil.example.com
+
+### 17. Upload task image attachment (multipart/form-data, <= 5 MB)
+POST {{baseUrl}}/api/tasks/{{taskId}}/attachments
+Content-Type: multipart/form-data; boundary=PulseWorksBoundary
+
+--PulseWorksBoundary
+Content-Disposition: form-data; name="file"; filename="sample.png"
+Content-Type: image/png
+
+< ./sample.png
+--PulseWorksBoundary--
+
+### 18. Delete task image attachment
+DELETE {{baseUrl}}/api/tasks/{{taskId}}/attachments/{{attachmentId}}

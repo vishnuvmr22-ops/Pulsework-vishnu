@@ -14,4 +14,18 @@ const apiRateLimiter = rateLimit({
   },
 })
 
+/**
+ * Stricter rate limiter for file upload routes allowing 15 requests per 15-minute window per IP.
+ */
+export const uploadRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many upload requests from this IP, please try again after 15 minutes.",
+  },
+})
+
 export default apiRateLimiter

@@ -1,7 +1,10 @@
 import Task from "../models/Task.js"
 import User from "../models/User.js"
+import { deleteCloudinaryAsset, uploadImageBuffer } from "../config/cloudinary.js"
 import { sanitizeValue } from "../middleware/sanitize.js"
 import { taskQuerySchema } from "../schemas/taskSchema.js"
+
+const MAX_ATTACHMENTS_PER_TASK = 5
 
 const createHttpError = (statusCode, message) => {
   const error = new Error(message)
@@ -124,18 +127,102 @@ export const updateTask = async (req, res, next) => {
 }
 
 /**
- * Deletes a task by ID or forwards a 404 error.
+ * Deletes a task by ID (and any Cloudinary attachments) or forwards a 404 error.
  */
 export const deleteTask = async (req, res, next) => {
   try {
-    const task = await Task.findByIdAndDelete(req.params.id)
+    const task = await Task.findById(req.params.id)
     if (!task) {
       return next(createHttpError(404, "Task not found"))
     }
 
+    if (task.attachments?.length) {
+      await Promise.all(
+        task.attachments.map((attachment) => deleteCloudinaryAsset(attachment.publicId))
+      )
+    }
+
+    await task.deleteOne()
+
     res.status(200).json({
       success: true,
       message: "Task deleted successfully",
+      data: task,
+    })
+  } catch (err) {
+    next(err)
+  }
+}
+
+/**
+ * Uploads an image attachment to Cloudinary and appends its metadata to a task.
+ */
+export const uploadTaskAttachment = async (req, res, next) => {
+  try {
+    const task = await Task.findById(req.params.id)
+    if (!task) {
+      return next(createHttpError(404, "Task not found"))
+    }
+
+    if (task.attachments.length >= MAX_ATTACHMENTS_PER_TASK) {
+      return next(
+        createHttpError(400, `Maximum of ${MAX_ATTACHMENTS_PER_TASK} attachments per task reached`)
+      )
+    }
+
+    if (!req.file) {
+      return next(createHttpError(400, "Image file is required"))
+    }
+
+    const uploaded = await uploadImageBuffer(req.file.buffer)
+
+    task.attachments.push({
+      url: uploaded.secure_url,
+      publicId: uploaded.public_id,
+      originalName: req.file.originalname,
+      size: req.file.size,
+      mimeType: req.file.mimetype,
+    })
+
+    try {
+      await task.save()
+    } catch (saveErr) {
+      try {
+        await deleteCloudinaryAsset(uploaded.public_id)
+      } catch {
+        // Ignore cleanup failure so the original persistence error is returned.
+      }
+      return next(saveErr)
+    }
+
+    res.status(201).json({ success: true, data: task })
+  } catch (err) {
+    next(err)
+  }
+}
+
+/**
+ * Deletes a task attachment from Cloudinary and removes it from the task document.
+ */
+export const deleteTaskAttachment = async (req, res, next) => {
+  try {
+    const task = await Task.findById(req.params.id)
+    if (!task) {
+      return next(createHttpError(404, "Task not found"))
+    }
+
+    const attachment = task.attachments.id(req.params.attachmentId)
+    if (!attachment) {
+      return next(createHttpError(404, "Attachment not found"))
+    }
+
+    await deleteCloudinaryAsset(attachment.publicId)
+    attachment.deleteOne()
+    await task.save()
+
+    res.status(200).json({
+      success: true,
+      message: "Attachment deleted successfully",
       data: task,
     })
   } catch (err) {

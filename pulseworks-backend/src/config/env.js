@@ -11,6 +11,18 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
   MONGO_URI: z.string().trim().min(1, { error: "MONGO_URI is required" }),
   CLIENT_ORIGIN: z.string().trim().min(1, { error: "CLIENT_ORIGIN is required" }),
+  CLOUDINARY_CLOUD_NAME: z
+    .string()
+    .trim()
+    .min(1, { error: "CLOUDINARY_CLOUD_NAME is required" }),
+  CLOUDINARY_API_KEY: z
+    .string()
+    .trim()
+    .min(1, { error: "CLOUDINARY_API_KEY is required" }),
+  CLOUDINARY_API_SECRET: z
+    .string()
+    .trim()
+    .min(1, { error: "CLOUDINARY_API_SECRET is required" }),
 })
 
 const parsedEnv = envSchema.safeParse(process.env)
@@ -41,6 +53,11 @@ export const env = {
   port: parsedEnv.data.PORT,
   mongoUri: parsedEnv.data.MONGO_URI,
   clientOrigins,
+  cloudinary: {
+    cloudName: parsedEnv.data.CLOUDINARY_CLOUD_NAME,
+    apiKey: parsedEnv.data.CLOUDINARY_API_KEY,
+    apiSecret: parsedEnv.data.CLOUDINARY_API_SECRET,
+  },
 }
 
 export default env

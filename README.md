@@ -5,7 +5,7 @@ Workspace task and operations dashboard built with Vite, React, Tailwind CSS v4,
 ## Tech Stack
 
 - **Frontend**: React 19, Vite 8 (JavaScript), Tailwind CSS v4, shadcn/ui (`base-nova`), React Hook Form, Zod, Axios
-- **Backend**: Node.js (ES modules), Express 5, Mongoose (MongoDB), Zod, Helmet, CORS, `express-rate-limit`, `bcryptjs`, `dotenv`
+- **Backend**: Node.js (ES modules), Express 5, Mongoose (MongoDB), Zod, Helmet, CORS, `express-rate-limit`, `bcryptjs`, `dotenv`, `multer`, `cloudinary`, `file-type`
 
 ## Frontend Setup
 
@@ -58,6 +58,9 @@ Workspace task and operations dashboard built with Vite, React, Tailwind CSS v4,
 | `PORT` | HTTP port for the Express server | `5000` |
 | `MONGO_URI` | MongoDB connection string (local or Atlas) | `mongodb://127.0.0.1:27017/pulseworks` |
 | `CLIENT_ORIGIN` | Comma-separated CORS allowlist (no `*`) | `http://localhost:5173` |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name for image uploads | `<your-cloud-name>` |
+| `CLOUDINARY_API_KEY` | Cloudinary API key for server-side uploads | `<your-api-key>` |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret (keep private in `.env`) | `<your-api-secret>` |
 
 ### Backend API Endpoints
 
@@ -70,7 +73,15 @@ Workspace task and operations dashboard built with Vite, React, Tailwind CSS v4,
 | `POST` | `/api/tasks` | Create a validated, sanitized task |
 | `GET` | `/api/tasks/:id` | Get a single task by ObjectId |
 | `PATCH` | `/api/tasks/:id` | Partially update a task (whitelisted fields only) |
-| `DELETE` | `/api/tasks/:id` | Delete a task by ObjectId |
+| `DELETE` | `/api/tasks/:id` | Delete a task by ObjectId (and its Cloudinary attachments) |
+| `POST` | `/api/tasks/:id/attachments` | Upload an image attachment (`file` field, max 5 MB, JPEG/PNG/WebP/GIF, max 5 per task) to Cloudinary and save its HTTPS URL |
+| `DELETE` | `/api/tasks/:id/attachments/:attachmentId` | Delete an attachment from Cloudinary and remove it from the task |
+
+### Task Attachment Uploads
+
+- **Validation & Limits**: Accepts a single image (`image/jpeg`, `image/png`, `image/webp`, `image/gif`) up to **5 MB** per upload and up to **5 attachments per task**, verified by both MIME type and buffer magic bytes (`file-type`).
+- **Storage & Security**: Streams validated buffers directly to Cloudinary (`pulseworks/tasks`) and persists only the `https://` `secure_url`, `publicId`, sanitized `originalName`, `size`, `mimeType`, and `uploadedAt` in MongoDB. Upload routes use a dedicated rate limiter (`15` requests / 15 min), and Helmet CSP allows `https://res.cloudinary.com` images.
+- **Frontend UI**: `TaskCard` provides client-side size/type validation, upload progress bar, inline errors, lazy-loaded Cloudinary image thumbnails, and per-attachment removal.
 
 ## Frontend Environment Variables
 
@@ -106,6 +117,7 @@ pulseworks-ai/
         ├── app.js
         ├── server.js
         ├── config/
+        │   ├── cloudinary.js
         │   ├── db.js
         │   └── env.js
         ├── controllers/
@@ -115,6 +127,7 @@ pulseworks-ai/
         │   ├── errorHandler.js
         │   ├── rateLimiter.js
         │   ├── sanitize.js
+        │   ├── upload.js
         │   └── validate.js
         ├── models/
         │   ├── Task.js

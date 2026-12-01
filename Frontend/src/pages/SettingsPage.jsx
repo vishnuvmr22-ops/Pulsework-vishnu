@@ -14,13 +14,13 @@ const BANNER_TYPES = [
  * Workspace settings page showing safe runtime configuration, banner preview, and demo reset.
  */
 const SettingsPage = () => {
-  const { tasks, resetDemo } = useTasks()
+  const { tasks, isLoading, refreshTasks } = useTasks()
   const [bannerType, setBannerType] = useState("info")
-  const [wasReset, setWasReset] = useState(false)
+  const [wasRefreshed, setWasRefreshed] = useState(false)
 
-  const handleResetDemo = () => {
-    resetDemo()
-    setWasReset(true)
+  const handleRefreshTasks = () => {
+    refreshTasks()
+    setWasRefreshed(true)
   }
 
   const workspaceDetails = [
@@ -104,19 +104,20 @@ const SettingsPage = () => {
         className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-xs"
       >
         <div className="space-y-1">
-          <h2 className="text-base font-semibold">Demo Workspace Data</h2>
+          <h2 className="text-base font-semibold">Workspace Task Sync</h2>
           <p className="text-sm text-muted-foreground">
             Currently tracking {tasks.length} task{tasks.length === 1 ? "" : "s"}.
-            {wasReset ? " Demo tasks restored." : ""}
+            {wasRefreshed ? " Tasks synced with backend." : ""}
           </p>
         </div>
         <Button
           type="button"
-          variant="destructive"
+          variant="outline"
           size="sm"
-          onClick={handleResetDemo}
+          disabled={isLoading}
+          onClick={handleRefreshTasks}
         >
-          Reset Demo Tasks
+          {isLoading ? "Syncing..." : "Refresh Tasks"}
         </Button>
       </section>
     </div>

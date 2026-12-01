@@ -1,78 +1,156 @@
-import { createContext, useContext, useState } from "react"
-
-const SAMPLE_TASKS = [
-  {
-    id: "task-1",
-    title: "Configure inference pipeline",
-    description:
-      "Connect the model routing worker to the staging queue and verify latency thresholds.",
-    priority: "high",
-    status: "in-progress",
-    dueDate: "2026-11-29",
-  },
-  {
-    id: "task-2",
-    title: "Audit attachment uploads",
-    description:
-      "Validate MIME type checks and size limits on incoming workspace file attachments.",
-    priority: "medium",
-    status: "todo",
-    dueDate: "2026-12-02",
-  },
-  {
-    id: "task-3",
-    title: "Update team role permissions",
-    description:
-      "Review read-only viewer scopes for external collaborators before onboarding.",
-    priority: "low",
-    status: "done",
-    dueDate: "2026-12-05",
-  },
-]
+import axios from "axios"
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react"
+import {
+  createTask,
+  deleteAttachment as deleteTaskAttachmentApi,
+  deleteTask,
+  getTasks,
+  uploadAttachment as uploadTaskAttachmentApi,
+} from "@/services/tasksService"
 
 const TasksContext = createContext(null)
 
+const isDuplicateTask = (existingTasks, candidate) =>
+  existingTasks.some(
+    (task) =>
+      (candidate?.id && task.id === candidate.id) ||
+      (task.title === candidate?.title &&
+        task.description === candidate?.description)
+  )
+
 /**
- * Provides shared workspace task state and actions across routed pages.
+ * Provides shared workspace task state backed by the PulseWorks API.
  */
 export const TasksProvider = ({ children }) => {
-  const [tasks, setTasks] = useState(SAMPLE_TASKS)
+  const [tasks, setTasks] = useState([])
   const [priorityFilter, setPriorityFilter] = useState("all")
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [attempt, setAttempt] = useState(0)
 
-  const addTask = (newTask) => {
-    setTasks((prev) => [
-      {
-        id: `task-${crypto.randomUUID()}`,
-        ...newTask,
-      },
-      ...prev,
-    ])
+  const refreshTasks = useCallback(() => {
+    setIsLoading(true)
+    setError(null)
+    setAttempt((prev) => prev + 1)
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let isCurrent = true
+
+    getTasks({ signal: controller.signal })
+      .then((loaded) => {
+        if (!isCurrent) return
+        setTasks(loaded)
+        setError(null)
+        setIsLoading(false)
+      })
+      .catch((err) => {
+        if (
+          !isCurrent ||
+          controller.signal.aborted ||
+          axios.isCancel(err) ||
+          err?.code === "ERR_CANCELED"
+        ) {
+          return
+        }
+        setError(
+          err instanceof Error && err.message
+            ? err.message
+            : "Failed to load tasks."
+        )
+        setIsLoading(false)
+      })
+
+    return () => {
+      isCurrent = false
+      controller.abort()
+    }
+  }, [attempt])
+
+  const addTask = async (newTask) => {
+    const created = await createTask(newTask)
+    setTasks((prev) => [created, ...prev])
+    return created
   }
 
-  const clearDone = () => {
-    setTasks((prev) => prev.filter((task) => task.status !== "done"))
-  }
+  const clearDone = async () => {
+    const doneTasks = tasks.filter((task) => task.status === "done")
+    if (doneTasks.length === 0) return
 
-  const resetDemo = () => {
-    setTasks(SAMPLE_TASKS)
-    setPriorityFilter("all")
-  }
+    const results = await Promise.allSettled(
+      doneTasks.map((task) => deleteTask(task.id))
+    )
 
-  const importTasks = (incomingTasks) => {
-    const items = Array.isArray(incomingTasks) ? incomingTasks : [incomingTasks]
-    setTasks((prev) => {
-      const existingIds = new Set(prev.map((task) => task.id))
-      const uniqueIncoming = []
+    const deletedIds = new Set()
+    let firstError = null
 
-      for (const item of items) {
-        if (!item?.id || existingIds.has(item.id)) continue
-        existingIds.add(item.id)
-        uniqueIncoming.push(item)
+    results.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        deletedIds.add(doneTasks[index].id)
+      } else if (!firstError) {
+        firstError = result.reason
       }
-
-      if (uniqueIncoming.length === 0) return prev
-      return [...uniqueIncoming, ...prev]
     })
+
+    if (deletedIds.size > 0) {
+      setTasks((prev) => prev.filter((task) => !deletedIds.has(task.id)))
+    }
+
+    if (firstError) {
+      throw firstError
+    }
+  }
+
+  const importTasks = async (incomingTasks) => {
+    const items = Array.isArray(incomingTasks) ? incomingTasks : [incomingTasks]
+    const seen = [...tasks]
+    const uniqueIncoming = []
+
+    for (const item of items) {
+      if (!item || isDuplicateTask(seen, item)) continue
+      seen.push(item)
+      uniqueIncoming.push(item)
+    }
+
+    if (uniqueIncoming.length === 0) return []
+
+    const createdTasks = []
+    for (const item of uniqueIncoming) {
+      const created = await createTask({
+        title: item.title,
+        description: item.description,
+        priority: item.priority,
+        status: item.status,
+        dueDate: item.dueDate,
+      })
+      createdTasks.push(created)
+    }
+
+    setTasks((prev) => [...createdTasks, ...prev])
+    return createdTasks
+  }
+
+  const uploadAttachment = async (taskId, file, options = {}) => {
+    const updatedTask = await uploadTaskAttachmentApi(taskId, file, options)
+    setTasks((prev) =>
+      prev.map((task) => (task.id === updatedTask.id ? updatedTask : task))
+    )
+    return updatedTask
+  }
+
+  const removeAttachment = async (taskId, attachmentId) => {
+    const updatedTask = await deleteTaskAttachmentApi(taskId, attachmentId)
+    setTasks((prev) =>
+      prev.map((task) => (task.id === updatedTask.id ? updatedTask : task))
+    )
+    return updatedTask
   }
 
   return (
@@ -81,10 +159,14 @@ export const TasksProvider = ({ children }) => {
         tasks,
         priorityFilter,
         setPriorityFilter,
+        isLoading,
+        error,
+        refreshTasks,
         addTask,
         clearDone,
-        resetDemo,
         importTasks,
+        uploadAttachment,
+        removeAttachment,
       }}
     >
       {children}

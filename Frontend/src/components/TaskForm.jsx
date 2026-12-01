@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -20,6 +21,7 @@ const DEFAULT_VALUES = {
  * Controlled task creation form backed by react-hook-form and Zod validation.
  */
 const TaskForm = ({ onAddTask }) => {
+  const [submitError, setSubmitError] = useState(null)
   const {
     register,
     handleSubmit,
@@ -32,8 +34,17 @@ const TaskForm = ({ onAddTask }) => {
   })
 
   const onSubmit = async (data) => {
-    await onAddTask?.(data)
-    reset(DEFAULT_VALUES)
+    setSubmitError(null)
+    try {
+      await onAddTask?.(data)
+      reset(DEFAULT_VALUES)
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Failed to create task. Please try again."
+      )
+    }
   }
 
   return (
@@ -166,6 +177,15 @@ const TaskForm = ({ onAddTask }) => {
           )}
         </div>
       </div>
+
+      {submitError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          {submitError}
+        </div>
+      )}
 
       <div className="flex justify-end">
         <Button type="submit" disabled={!isValid || isSubmitting}>

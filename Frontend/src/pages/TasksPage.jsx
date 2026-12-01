@@ -1,3 +1,4 @@
+import { useState } from "react"
 import TaskCard from "@/components/TaskCard"
 import TaskForm from "@/components/TaskForm"
 import { Button } from "@/components/ui/button"
@@ -18,9 +19,11 @@ const TasksPage = () => {
     tasks,
     priorityFilter,
     setPriorityFilter,
+    isLoading,
+    error,
+    refreshTasks,
     addTask,
     clearDone,
-    resetDemo,
     importTasks,
   } = useTasks()
 
@@ -31,12 +34,55 @@ const TasksPage = () => {
     retry: retryExternal,
   } = useExternalTasks()
 
-  const importedIds = new Set(tasks.map((task) => task.id))
+  const [actionError, setActionError] = useState(null)
+  const [isClearingDone, setIsClearingDone] = useState(false)
+  const [importingId, setImportingId] = useState(null)
+
+  const isTaskImported = (item) =>
+    tasks.some(
+      (task) =>
+        task.id === item.id ||
+        (task.title === item.title && task.description === item.description)
+    )
 
   const visibleTasks =
     priorityFilter === "all"
       ? tasks
       : tasks.filter((task) => task.priority === priorityFilter)
+
+  const doneCount = tasks.filter((task) => task.status === "done").length
+
+  const handleClearDone = async () => {
+    setActionError(null)
+    setIsClearingDone(true)
+    try {
+      await clearDone()
+    } catch (err) {
+      setActionError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Failed to clear completed tasks."
+      )
+    } finally {
+      setIsClearingDone(false)
+    }
+  }
+
+  const handleImportTask = async (item) => {
+    setActionError(null)
+    setImportingId(item.id)
+    try {
+      await importTasks(item)
+    } catch (err) {
+      setActionError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Failed to import task."
+      )
+    } finally {
+      setImportingId(null)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -74,26 +120,60 @@ const TasksPage = () => {
           ))}
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
-            onClick={resetDemo}
-          >
-            Reset
-          </Button>
-          <Button
-            type="button"
             variant="destructive"
             size="sm"
-            onClick={clearDone}
+            onClick={handleClearDone}
+            disabled={isClearingDone || doneCount === 0}
           >
-            Clear Done
+            {isClearingDone ? "Clearing..." : "Clear Done"}
           </Button>
         </div>
       </section>
 
+      {actionError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          <span>{actionError}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setActionError(null)}
+          >
+            Dismiss
+          </Button>
+        </div>
+      )}
+
       <TaskForm onAddTask={addTask} />
 
-      {visibleTasks.length === 0 ? (
+      {isLoading ? (
+        <section
+          aria-label="Loading tasks"
+          className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground"
+          role="status"
+        >
+          Loading workspace tasks...
+        </section>
+      ) : error ? (
+        <section
+          aria-label="Tasks load error"
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
+        >
+          <span>{error}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => refreshTasks()}
+          >
+            Retry
+          </Button>
+        </section>
+      ) : visibleTasks.length === 0 ? (
         <section
           aria-label="No matching tasks"
           className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-card p-8 text-center text-card-foreground"
@@ -106,28 +186,16 @@ const TasksPage = () => {
           <p className="text-xs text-muted-foreground">
             Create a new task above or adjust your active priority filter.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {priorityFilter !== "all" && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setPriorityFilter("all")}
-              >
-                Show All Tasks
-              </Button>
-            )}
-            {tasks.length === 0 && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={resetDemo}
-              >
-                Restore Demo Tasks
-              </Button>
-            )}
-          </div>
+          {priorityFilter !== "all" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setPriorityFilter("all")}
+            >
+              Show All Tasks
+            </Button>
+          )}
         </section>
       ) : (
         <section
@@ -137,11 +205,13 @@ const TasksPage = () => {
           {visibleTasks.map((task) => (
             <TaskCard
               key={task.id}
+              id={task.id}
               title={task.title}
               description={task.description}
               priority={task.priority}
               status={task.status}
               dueDate={task.dueDate}
+              attachments={task.attachments ?? []}
             />
           ))}
         </section>
@@ -195,7 +265,8 @@ const TasksPage = () => {
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {externalTasks.map((item) => {
-              const isImported = importedIds.has(item.id)
+              const isImported = isTaskImported(item)
+              const isImporting = importingId === item.id
               return (
                 <article
                   key={item.id}
@@ -218,10 +289,14 @@ const TasksPage = () => {
                       type="button"
                       variant={isImported ? "secondary" : "outline"}
                       size="sm"
-                      disabled={isImported}
-                      onClick={() => importTasks(item)}
+                      disabled={isImported || isImporting}
+                      onClick={() => handleImportTask(item)}
                     >
-                      {isImported ? "Imported" : "Import to My Tasks"}
+                      {isImported
+                        ? "Imported"
+                        : isImporting
+                          ? "Importing..."
+                          : "Import to My Tasks"}
                     </Button>
                   </div>
                 </article>

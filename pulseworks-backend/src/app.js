@@ -25,7 +25,16 @@ const corsOptions = {
   allowedHeaders: ["Content-Type", "Authorization"],
 }
 
-app.use(helmet())
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        "img-src": ["'self'", "data:", "https://res.cloudinary.com"],
+      },
+    },
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+)
 app.use(cors(corsOptions))
 app.use(express.json({ limit: "10kb" }))
 app.use("/api", apiRateLimiter)
