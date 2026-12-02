@@ -6,8 +6,8 @@
 ### 1. Health check (check response headers for Helmet & RateLimit)
 GET {{baseUrl}}/api/health
 
-### 2. Create user (role is ignored, password is never returned)
-POST {{baseUrl}}/api/users
+### 2. Register member (role is stripped & forced to "member", sets HttpOnly pw_token cookie)
+POST {{baseUrl}}/api/auth/register
 Content-Type: application/json
 
 {
@@ -17,10 +17,45 @@ Content-Type: application/json
   "role": "admin"
 }
 
-### 3. List users (paginated, no passwords returned)
+### 3. Login (sets HttpOnly pw_token cookie, never returns token in body)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "vishnu@example.com",
+  "password": "SecretPass123"
+}
+
+### 4. Login with wrong password -> 401 generic message
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "vishnu@example.com",
+  "password": "WrongPassword"
+}
+
+### 5. Current user profile (requires pw_token cookie)
+GET {{baseUrl}}/api/auth/me
+
+### 6. Logout (clears pw_token cookie)
+POST {{baseUrl}}/api/auth/logout
+
+### 7. Admin: list users (admin-only -> 403 for member, 401 if logged out)
 GET {{baseUrl}}/api/users?page=1&limit=10
 
-### 4. Create task
+### 8. Admin: update user role (admin-only, cannot change own role)
+PATCH {{baseUrl}}/api/users/{{userId}}/role
+Content-Type: application/json
+
+{
+  "role": "admin"
+}
+
+### 9. Admin: delete user, their tasks, and Cloudinary attachments
+DELETE {{baseUrl}}/api/users/{{userId}}
+
+### 10. Create task (requires auth cookie; owner derived from req.user)
 POST {{baseUrl}}/api/tasks
 Content-Type: application/json
 
@@ -32,26 +67,13 @@ Content-Type: application/json
   "dueDate": "2026-12-15"
 }
 
-### 5. Create task linked to an owner (optional)
-POST {{baseUrl}}/api/tasks
-Content-Type: application/json
-
-{
-  "title": "Review user ownership",
-  "description": "Verify optional owner ObjectId reference on task creation.",
-  "priority": "medium",
-  "status": "in-progress",
-  "dueDate": "2026-12-20",
-  "owner": "{{userId}}"
-}
-
-### 6. List tasks with pagination & filters
+### 11. List tasks (members see own tasks; admins see all tasks)
 GET {{baseUrl}}/api/tasks?page=1&limit=5&priority=high&status=todo
 
-### 7. Get task by ID
+### 12. Get task by ID (404 if missing or owned by another member)
 GET {{baseUrl}}/api/tasks/{{taskId}}
 
-### 8. Update task (PATCH)
+### 13. Update task (PATCH)
 PATCH {{baseUrl}}/api/tasks/{{taskId}}
 Content-Type: application/json
 
@@ -59,13 +81,13 @@ Content-Type: application/json
   "status": "in-progress"
 }
 
-### 9. Delete task
+### 14. Delete task
 DELETE {{baseUrl}}/api/tasks/{{taskId}}
 
-### 10. Missing task -> 404
+### 15. Missing task -> 404
 GET {{baseUrl}}/api/tasks/000000000000000000000000
 
-### 11. Zod validation failure -> 400
+### 16. Zod validation failure -> 400
 POST {{baseUrl}}/api/tasks
 Content-Type: application/json
 
@@ -76,13 +98,13 @@ Content-Type: application/json
   "dueDate": "2020-01-01"
 }
 
-### 12. Invalid ObjectId -> 400
+### 17. Invalid ObjectId -> 400
 GET {{baseUrl}}/api/tasks/not-a-valid-id
 
-### 13. Unknown route -> 404 JSON
+### 18. Unknown route -> 404 JSON
 GET {{baseUrl}}/api/does-not-exist
 
-### 14. NoSQL injection attempt ($ne stripped -> 400 validation error)
+### 19. NoSQL injection attempt ($ne stripped -> 400 validation error)
 POST {{baseUrl}}/api/tasks
 Content-Type: application/json
 
@@ -93,7 +115,7 @@ Content-Type: application/json
   "dueDate": "2026-12-20"
 }
 
-### 15. XSS HTML tag stripping (<script> tags removed)
+### 20. XSS HTML tag stripping (<script> tags removed)
 POST {{baseUrl}}/api/tasks
 Content-Type: application/json
 
@@ -104,11 +126,19 @@ Content-Type: application/json
   "dueDate": "2026-12-20"
 }
 
-### 16. Blocked CORS Origin -> 403
-GET {{baseUrl}}/api/tasks
+### 21. Blocked CORS / CSRF Origin -> 403
+POST {{baseUrl}}/api/tasks
 Origin: http://evil.example.com
+Content-Type: application/json
 
-### 17. Upload task image attachment (multipart/form-data, <= 5 MB)
+{
+  "title": "Blocked Origin Task",
+  "description": "Should be rejected by CORS and origin check.",
+  "priority": "low",
+  "dueDate": "2026-12-20"
+}
+
+### 22. Upload task image attachment (multipart/form-data, <= 5 MB)
 POST {{baseUrl}}/api/tasks/{{taskId}}/attachments
 Content-Type: multipart/form-data; boundary=PulseWorksBoundary
 
@@ -119,5 +149,5 @@ Content-Type: image/png
 < ./sample.png
 --PulseWorksBoundary--
 
-### 18. Delete task image attachment
+### 23. Delete task image attachment
 DELETE {{baseUrl}}/api/tasks/{{taskId}}/attachments/{{attachmentId}}

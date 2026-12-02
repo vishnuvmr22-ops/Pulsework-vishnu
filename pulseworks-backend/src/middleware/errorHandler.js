@@ -59,6 +59,12 @@ export const errorHandler = (err, _req, res, _next) => {
       statusCode = 400
       message = err.message || "Invalid file upload"
     }
+  } else if (err.name === "JsonWebTokenError") {
+    statusCode = 401
+    message = "Invalid authentication token"
+  } else if (err.name === "TokenExpiredError") {
+    statusCode = 401
+    message = "Authentication token has expired"
   } else if (err.name === "CloudinaryError") {
     statusCode = 502
     message = "Image storage service failed. Please try again later."

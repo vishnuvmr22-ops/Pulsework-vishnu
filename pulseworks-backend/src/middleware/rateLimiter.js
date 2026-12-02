@@ -28,4 +28,18 @@ export const uploadRateLimiter = rateLimit({
   },
 })
 
+/**
+ * Stricter rate limiter for auth routes allowing 10 requests per 15-minute window per IP.
+ */
+export const authRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many authentication attempts from this IP, please try again after 15 minutes.",
+  },
+})
+
 export default apiRateLimiter

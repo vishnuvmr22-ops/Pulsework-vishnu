@@ -6,6 +6,7 @@ import {
   useEffect,
   useState,
 } from "react"
+import { useAuth } from "@/context/AuthContext"
 import {
   createTask,
   deleteAttachment as deleteTaskAttachmentApi,
@@ -25,28 +26,53 @@ const isDuplicateTask = (existingTasks, candidate) =>
   )
 
 /**
- * Provides shared workspace task state backed by the PulseWorks API.
+ * Provides shared workspace task state backed by the PulseWorks API for the signed-in user.
  */
 export const TasksProvider = ({ children }) => {
+  const { user, isAuthLoading } = useAuth()
   const [tasks, setTasks] = useState([])
   const [priorityFilter, setPriorityFilter] = useState("all")
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState(null)
   const [attempt, setAttempt] = useState(0)
 
   const refreshTasks = useCallback(() => {
+    if (!user) return
     setIsLoading(true)
     setError(null)
     setAttempt((prev) => prev + 1)
-  }, [])
+  }, [user])
 
   useEffect(() => {
+    if (isAuthLoading) {
+      return
+    }
+
     const controller = new AbortController()
     let isCurrent = true
 
-    getTasks({ signal: controller.signal })
-      .then((loaded) => {
+    if (!user) {
+      Promise.resolve().then(() => {
         if (!isCurrent) return
+        setTasks([])
+        setError(null)
+        setIsLoading(false)
+      })
+      return () => {
+        isCurrent = false
+        controller.abort()
+      }
+    }
+
+    Promise.resolve()
+      .then(() => {
+        if (!isCurrent) return
+        setIsLoading(true)
+        setError(null)
+        return getTasks({ signal: controller.signal })
+      })
+      .then((loaded) => {
+        if (!isCurrent || !loaded) return
         setTasks(loaded)
         setError(null)
         setIsLoading(false)
@@ -72,7 +98,7 @@ export const TasksProvider = ({ children }) => {
       isCurrent = false
       controller.abort()
     }
-  }, [attempt])
+  }, [user, isAuthLoading, attempt])
 
   const addTask = async (newTask) => {
     const created = await createTask(newTask)

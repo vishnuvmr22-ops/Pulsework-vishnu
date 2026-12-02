@@ -34,6 +34,16 @@ const userSchema = new mongoose.Schema(
       },
       default: "member",
     },
+    failedLoginAttempts: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
+    lockUntil: {
+      type: Date,
+      default: null,
+      select: false,
+    },
   },
   {
     timestamps: true,
@@ -43,6 +53,8 @@ const userSchema = new mongoose.Schema(
         delete ret._id
         delete ret.__v
         delete ret.password
+        delete ret.failedLoginAttempts
+        delete ret.lockUntil
         return ret
       },
     },
@@ -53,6 +65,16 @@ userSchema.pre("save", async function hashPassword() {
   if (!this.isModified("password")) return
   this.password = await bcrypt.hash(this.password, BCRYPT_SALT_ROUNDS)
 })
+
+/**
+ * Compares a plaintext password candidate against the user's stored bcrypt hash.
+ */
+userSchema.methods.comparePassword = async function comparePassword(candidatePassword) {
+  if (!this.password || typeof candidatePassword !== "string") {
+    return false
+  }
+  return bcrypt.compare(candidatePassword, this.password)
+}
 
 const User = mongoose.model("User", userSchema)
 

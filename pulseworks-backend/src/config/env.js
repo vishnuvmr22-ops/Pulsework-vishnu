@@ -6,6 +6,9 @@ import { z } from "zod"
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 dotenv.config({ path: path.resolve(__dirname, "../../.env") })
 
+const emptyToUndefined = (val) =>
+  typeof val === "string" && val.trim() === "" ? undefined : val
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
@@ -23,6 +26,26 @@ const envSchema = z.object({
     .string()
     .trim()
     .min(1, { error: "CLOUDINARY_API_SECRET is required" }),
+  JWT_SECRET: z
+    .string({ error: "JWT_SECRET is required" })
+    .trim()
+    .min(32, { error: "JWT_SECRET must be at least 32 characters" }),
+  JWT_EXPIRES_IN: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1).default("1d")
+  ),
+  SEED_ADMIN_NAME: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(2).max(80).optional()
+  ),
+  SEED_ADMIN_EMAIL: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().toLowerCase().email().optional()
+  ),
+  SEED_ADMIN_PASSWORD: z.preprocess(
+    emptyToUndefined,
+    z.string().min(8).max(128).optional()
+  ),
 })
 
 const parsedEnv = envSchema.safeParse(process.env)
@@ -57,6 +80,15 @@ export const env = {
     cloudName: parsedEnv.data.CLOUDINARY_CLOUD_NAME,
     apiKey: parsedEnv.data.CLOUDINARY_API_KEY,
     apiSecret: parsedEnv.data.CLOUDINARY_API_SECRET,
+  },
+  jwt: {
+    secret: parsedEnv.data.JWT_SECRET,
+    expiresIn: parsedEnv.data.JWT_EXPIRES_IN,
+  },
+  seedAdmin: {
+    name: parsedEnv.data.SEED_ADMIN_NAME,
+    email: parsedEnv.data.SEED_ADMIN_EMAIL,
+    password: parsedEnv.data.SEED_ADMIN_PASSWORD,
   },
 }
 

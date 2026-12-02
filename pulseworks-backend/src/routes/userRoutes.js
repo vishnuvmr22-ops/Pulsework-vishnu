@@ -1,11 +1,15 @@
 import { Router } from "express"
-import { createUser, listUsers } from "../controllers/userController.js"
-import { validateBody } from "../middleware/validate.js"
-import { createUserSchema } from "../schemas/userSchema.js"
+import { deleteUser, listUsers, updateUserRole } from "../controllers/userController.js"
+import { authorize, protect } from "../middleware/auth.js"
+import { validateBody, validateObjectId } from "../middleware/validate.js"
+import { updateUserRoleSchema } from "../schemas/userSchema.js"
 
 const router = Router()
 
+router.use(protect, authorize("admin"))
+
 router.get("/", listUsers)
-router.post("/", validateBody(createUserSchema), createUser)
+router.patch("/:id/role", validateObjectId("id"), validateBody(updateUserRoleSchema), updateUserRole)
+router.delete("/:id", validateObjectId("id"), deleteUser)
 
 export default router

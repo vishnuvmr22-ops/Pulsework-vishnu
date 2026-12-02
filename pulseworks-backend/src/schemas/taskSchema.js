@@ -1,4 +1,3 @@
-import mongoose from "mongoose"
 import { z } from "zod"
 
 /**
@@ -32,13 +31,6 @@ const dueDateSchema = z
     error: "Due date must be today or in the future",
   })
 
-const ownerSchema = z
-  .string({ error: "Owner must be a valid ID" })
-  .trim()
-  .refine((val) => mongoose.isValidObjectId(val), {
-    error: "Owner must be a valid ObjectId",
-  })
-
 const baseTaskFields = {
   title: z
     .string({ error: "Title is required" })
@@ -57,7 +49,6 @@ const baseTaskFields = {
     error: "Status must be todo, in-progress, or done",
   }),
   dueDate: dueDateSchema,
-  owner: ownerSchema.optional(),
 }
 
 /**

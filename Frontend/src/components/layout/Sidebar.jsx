@@ -1,18 +1,29 @@
 import { NavLink } from "react-router-dom"
+import { BarChart3, CheckSquare, Settings, Users, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useAuth } from "@/context/AuthContext"
 import { cn } from "@/lib/utils"
-import { BarChart3, CheckSquare, Settings, X } from "lucide-react"
 
-const NAV_ITEMS = [
+const BASE_NAV_ITEMS = [
   { label: "Tasks", to: "/tasks", icon: CheckSquare },
   { label: "Analytics", to: "/analytics", icon: BarChart3 },
   { label: "Settings", to: "/settings", icon: Settings },
+]
+
+const ADMIN_NAV_ITEMS = [
+  { label: "Users", to: "/admin/users", icon: Users },
 ]
 
 /**
  * Responsive navigation sidebar: slide-over drawer on mobile, fixed rail on desktop.
  */
 const Sidebar = ({ isOpen = false, onClose }) => {
+  const { user } = useAuth()
+  const navItems =
+    user?.role === "admin"
+      ? [...BASE_NAV_ITEMS, ...ADMIN_NAV_ITEMS]
+      : BASE_NAV_ITEMS
+
   return (
     <>
       {isOpen && (
@@ -46,7 +57,7 @@ const Sidebar = ({ isOpen = false, onClose }) => {
         </div>
 
         <nav className="flex flex-1 flex-col gap-1 p-3">
-          {NAV_ITEMS.map(({ label, to, icon: Icon }) => (
+          {navItems.map(({ label, to, icon: Icon }) => (
             <NavLink
               key={label}
               to={to}

@@ -1,23 +1,12 @@
 import { z } from "zod"
 
 /**
- * Zod schema for creating a user; role is intentionally omitted to prevent privilege escalation.
+ * Zod schema for admin updates to a user's role.
  */
-export const createUserSchema = z
+export const updateUserRoleSchema = z
   .object({
-    name: z
-      .string({ error: "Name is required" })
-      .trim()
-      .min(2, { error: "Name must be at least 2 characters" })
-      .max(80, { error: "Name must be at most 80 characters" }),
-    email: z
-      .string({ error: "Email is required" })
-      .trim()
-      .toLowerCase()
-      .email({ error: "Please provide a valid email address" }),
-    password: z
-      .string({ error: "Password is required" })
-      .min(8, { error: "Password must be at least 8 characters" })
-      .max(128, { error: "Password must be at most 128 characters" }),
+    role: z.enum(["member", "admin"], {
+      error: "Role must be member or admin",
+    }),
   })
   .strip()

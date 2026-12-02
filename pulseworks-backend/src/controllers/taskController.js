@@ -1,5 +1,4 @@
 import Task from "../models/Task.js"
-import User from "../models/User.js"
 import { deleteCloudinaryAsset, uploadImageBuffer } from "../config/cloudinary.js"
 import { sanitizeValue } from "../middleware/sanitize.js"
 import { taskQuerySchema } from "../schemas/taskSchema.js"
@@ -13,7 +12,7 @@ const createHttpError = (statusCode, message) => {
 }
 
 const pickTaskFields = (body) => {
-  const allowedFields = ["title", "description", "priority", "status", "dueDate", "owner"]
+  const allowedFields = ["title", "description", "priority", "status", "dueDate"]
   const payload = {}
   for (const field of allowedFields) {
     if (body[field] !== undefined) {
@@ -23,18 +22,21 @@ const pickTaskFields = (body) => {
   return payload
 }
 
+const buildTaskAccessFilter = (req, baseFilter = {}) => {
+  if (req.user?.role === "admin") {
+    return { ...baseFilter }
+  }
+  return { ...baseFilter, owner: req.user._id }
+}
+
 /**
- * Creates a new task from validated, whitelisted request fields.
+ * Creates a new task owned by the authenticated user.
  */
 export const createTask = async (req, res, next) => {
   try {
-    const payload = pickTaskFields(req.body)
-
-    if (payload.owner) {
-      const ownerExists = await User.exists({ _id: payload.owner })
-      if (!ownerExists) {
-        return next(createHttpError(404, "Owner user not found"))
-      }
+    const payload = {
+      ...pickTaskFields(req.body),
+      owner: req.user._id,
     }
 
     const task = await Task.create(payload)
@@ -45,7 +47,7 @@ export const createTask = async (req, res, next) => {
 }
 
 /**
- * Lists tasks with sanitized pagination and priority/status filters sorted newest first.
+ * Lists tasks scoped to the authenticated user (or all tasks for admins) with pagination and filters.
  */
 export const listTasks = async (req, res, next) => {
   try {
@@ -56,7 +58,7 @@ export const listTasks = async (req, res, next) => {
     }
 
     const { page, limit, priority, status } = parsedQuery.data
-    const filter = {}
+    const filter = buildTaskAccessFilter(req)
     if (priority) filter.priority = priority
     if (status) filter.status = status
 
@@ -82,11 +84,11 @@ export const listTasks = async (req, res, next) => {
 }
 
 /**
- * Fetches a single task by ID or forwards a 404 error.
+ * Fetches a single task by ID within the caller's ownership scope or forwards a 404 error.
  */
 export const getTaskById = async (req, res, next) => {
   try {
-    const task = await Task.findById(req.params.id)
+    const task = await Task.findOne(buildTaskAccessFilter(req, { _id: req.params.id }))
     if (!task) {
       return next(createHttpError(404, "Task not found"))
     }
@@ -98,23 +100,20 @@ export const getTaskById = async (req, res, next) => {
 }
 
 /**
- * Partially updates a task by ID using only whitelisted fields.
+ * Partially updates a task by ID within the caller's ownership scope using whitelisted fields.
  */
 export const updateTask = async (req, res, next) => {
   try {
     const updates = pickTaskFields(req.body)
 
-    if (updates.owner) {
-      const ownerExists = await User.exists({ _id: updates.owner })
-      if (!ownerExists) {
-        return next(createHttpError(404, "Owner user not found"))
+    const task = await Task.findOneAndUpdate(
+      buildTaskAccessFilter(req, { _id: req.params.id }),
+      updates,
+      {
+        returnDocument: "after",
+        runValidators: true,
       }
-    }
-
-    const task = await Task.findByIdAndUpdate(req.params.id, updates, {
-      returnDocument: "after",
-      runValidators: true,
-    })
+    )
 
     if (!task) {
       return next(createHttpError(404, "Task not found"))
@@ -127,11 +126,11 @@ export const updateTask = async (req, res, next) => {
 }
 
 /**
- * Deletes a task by ID (and any Cloudinary attachments) or forwards a 404 error.
+ * Deletes a task by ID (and any Cloudinary attachments) within the caller's ownership scope.
  */
 export const deleteTask = async (req, res, next) => {
   try {
-    const task = await Task.findById(req.params.id)
+    const task = await Task.findOne(buildTaskAccessFilter(req, { _id: req.params.id }))
     if (!task) {
       return next(createHttpError(404, "Task not found"))
     }
@@ -155,11 +154,11 @@ export const deleteTask = async (req, res, next) => {
 }
 
 /**
- * Uploads an image attachment to Cloudinary and appends its metadata to a task.
+ * Uploads an image attachment to Cloudinary and appends its metadata to an accessible task.
  */
 export const uploadTaskAttachment = async (req, res, next) => {
   try {
-    const task = await Task.findById(req.params.id)
+    const task = await Task.findOne(buildTaskAccessFilter(req, { _id: req.params.id }))
     if (!task) {
       return next(createHttpError(404, "Task not found"))
     }
@@ -202,11 +201,11 @@ export const uploadTaskAttachment = async (req, res, next) => {
 }
 
 /**
- * Deletes a task attachment from Cloudinary and removes it from the task document.
+ * Deletes a task attachment from Cloudinary and removes it from an accessible task.
  */
 export const deleteTaskAttachment = async (req, res, next) => {
   try {
-    const task = await Task.findById(req.params.id)
+    const task = await Task.findOne(buildTaskAccessFilter(req, { _id: req.params.id }))
     if (!task) {
       return next(createHttpError(404, "Task not found"))
     }
