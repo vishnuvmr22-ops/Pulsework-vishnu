@@ -3,7 +3,10 @@ import TaskCard from "@/components/TaskCard"
 import TaskForm from "@/components/TaskForm"
 import { Button } from "@/components/ui/button"
 import { useTasks } from "@/context/TasksContext"
+import { useAiCooldown } from "@/hooks/useAiCooldown"
 import { useExternalTasks } from "@/hooks/useExternalTasks"
+import { summarizeWorkload } from "@/services/aiService"
+import { Sparkles, X } from "lucide-react"
 
 const PRIORITY_FILTERS = [
   { value: "high", label: "High Priority" },
@@ -37,6 +40,14 @@ const TasksPage = () => {
   const [actionError, setActionError] = useState(null)
   const [isClearingDone, setIsClearingDone] = useState(false)
   const [importingId, setImportingId] = useState(null)
+  const [workloadSummary, setWorkloadSummary] = useState(null)
+  const [isSummarizingWorkload, setIsSummarizingWorkload] = useState(false)
+  const {
+    isCoolingDown: isWorkloadCoolingDown,
+    activeError: workloadError,
+    handleAiError: handleWorkloadAiError,
+    clearError: clearWorkloadError,
+  } = useAiCooldown()
 
   const isTaskImported = (item) =>
     tasks.some(
@@ -84,6 +95,20 @@ const TasksPage = () => {
     }
   }
 
+  const handleSummarizeWorkload = async () => {
+    if (isSummarizingWorkload || isWorkloadCoolingDown) return
+    clearWorkloadError()
+    setIsSummarizingWorkload(true)
+    try {
+      const result = await summarizeWorkload()
+      setWorkloadSummary(result)
+    } catch (err) {
+      handleWorkloadAiError(err, "Failed to summarize task workload.")
+    } finally {
+      setIsSummarizingWorkload(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="space-y-1">
@@ -120,6 +145,18 @@ const TasksPage = () => {
           ))}
           <Button
             type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleSummarizeWorkload}
+            disabled={
+              isSummarizingWorkload || isWorkloadCoolingDown || tasks.length === 0
+            }
+          >
+            <Sparkles className="size-3.5" />
+            {isSummarizingWorkload ? "Summarizing..." : "Summarize My Workload"}
+          </Button>
+          <Button
+            type="button"
             variant="destructive"
             size="sm"
             onClick={handleClearDone}
@@ -148,6 +185,56 @@ const TasksPage = () => {
       )}
 
       <TaskForm onAddTask={addTask} />
+
+      {workloadError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          <span className="break-words">{workloadError}</span>
+          {!isWorkloadCoolingDown && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={clearWorkloadError}
+            >
+              Dismiss
+            </Button>
+          )}
+        </div>
+      )}
+
+      {workloadSummary && (
+        <section
+          aria-label="Workload AI Summary"
+          className="space-y-2 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs sm:p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Sparkles className="size-4 text-primary" />
+              <h2 className="text-sm font-semibold">Workload Summary</h2>
+              <span className="text-xs text-muted-foreground">
+                ({workloadSummary.taskCount}{" "}
+                {workloadSummary.taskCount === 1 ? "task" : "tasks"} analyzed)
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => setWorkloadSummary(null)}
+              aria-label="Dismiss workload summary"
+            >
+              <X className="size-3.5" />
+              Dismiss
+            </Button>
+          </div>
+          <p className="whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
+            {workloadSummary.summary}
+          </p>
+        </section>
+      )}
 
       {isLoading ? (
         <section
@@ -212,6 +299,8 @@ const TasksPage = () => {
               status={task.status}
               dueDate={task.dueDate}
               attachments={task.attachments ?? []}
+              summary={task.summary ?? null}
+              summaryGeneratedAt={task.summaryGeneratedAt ?? null}
             />
           ))}
         </section>

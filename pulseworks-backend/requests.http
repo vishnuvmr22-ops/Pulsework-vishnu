@@ -151,3 +151,23 @@ Content-Type: image/png
 
 ### 23. Delete task image attachment
 DELETE {{baseUrl}}/api/tasks/{{taskId}}/attachments/{{attachmentId}}
+
+### 24. Summarize a task (cached on subsequent calls unless force: true; 404 for another user's task)
+POST {{baseUrl}}/api/ai/tasks/{{taskId}}/summarize
+Content-Type: application/json
+
+{}
+
+### 25. Force-regenerate a task summary
+POST {{baseUrl}}/api/ai/tasks/{{taskId}}/summarize
+Content-Type: application/json
+
+{
+  "force": true
+}
+
+### 26. Summarize workload (up to 20 accessible tasks; rate-limited to 10/15min and 30/day)
+POST {{baseUrl}}/api/ai/tasks/summarize-workload
+Content-Type: application/json
+
+{}

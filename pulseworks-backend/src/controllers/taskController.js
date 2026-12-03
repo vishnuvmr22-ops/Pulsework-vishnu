@@ -4,6 +4,13 @@ import { sanitizeValue } from "../middleware/sanitize.js"
 import { taskQuerySchema } from "../schemas/taskSchema.js"
 
 const MAX_ATTACHMENTS_PER_TASK = 5
+const SUMMARY_INVALIDATING_FIELDS = [
+  "title",
+  "description",
+  "priority",
+  "status",
+  "dueDate",
+]
 
 const createHttpError = (statusCode, message) => {
   const error = new Error(message)
@@ -22,7 +29,7 @@ const pickTaskFields = (body) => {
   return payload
 }
 
-const buildTaskAccessFilter = (req, baseFilter = {}) => {
+export const buildTaskAccessFilter = (req, baseFilter = {}) => {
   if (req.user?.role === "admin") {
     return { ...baseFilter }
   }
@@ -105,6 +112,10 @@ export const getTaskById = async (req, res, next) => {
 export const updateTask = async (req, res, next) => {
   try {
     const updates = pickTaskFields(req.body)
+    if (SUMMARY_INVALIDATING_FIELDS.some((field) => updates[field] !== undefined)) {
+      updates.summary = null
+      updates.summaryGeneratedAt = null
+    }
 
     const task = await Task.findOneAndUpdate(
       buildTaskAccessFilter(req, { _id: req.params.id }),

@@ -46,6 +46,21 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().min(8).max(128).optional()
   ),
+  OPENAI_API_KEY: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1).optional()
+  ),
+  AI_MODEL: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1).optional()
+  ),
+  AI_TIMEOUT_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(120000).default(20000)
+  ),
+}).refine((data) => !data.OPENAI_API_KEY || Boolean(data.AI_MODEL), {
+  path: ["AI_MODEL"],
+  error: "AI_MODEL is required when OPENAI_API_KEY is set",
 })
 
 const parsedEnv = envSchema.safeParse(process.env)
@@ -89,6 +104,11 @@ export const env = {
     name: parsedEnv.data.SEED_ADMIN_NAME,
     email: parsedEnv.data.SEED_ADMIN_EMAIL,
     password: parsedEnv.data.SEED_ADMIN_PASSWORD,
+  },
+  ai: {
+    apiKey: parsedEnv.data.OPENAI_API_KEY,
+    model: parsedEnv.data.AI_MODEL,
+    timeoutMs: parsedEnv.data.AI_TIMEOUT_MS,
   },
 }
 

@@ -35,7 +35,31 @@ export function rethrowApiError(error, fallbackMessage) {
     (error instanceof Error && error.message) ||
     fallbackMessage
 
-  throw new Error(message, { cause: error })
+  const apiError = new Error(message, { cause: error })
+  const status = error?.response?.status
+  if (typeof status === "number") {
+    apiError.status = status
+  }
+
+  const headerRetryAfter = error?.response?.headers?.["retry-after"]
+  const bodyRetryAfter = error?.response?.data?.retryAfterSeconds
+  const rawRetryAfter = headerRetryAfter ?? bodyRetryAfter
+  if (rawRetryAfter !== undefined && rawRetryAfter !== null && rawRetryAfter !== "") {
+    const numericRetry = Number(rawRetryAfter)
+    if (Number.isFinite(numericRetry) && numericRetry > 0) {
+      apiError.retryAfter = Math.ceil(numericRetry)
+    } else if (typeof rawRetryAfter === "string") {
+      const dateMs = Date.parse(rawRetryAfter)
+      if (!Number.isNaN(dateMs)) {
+        const diffSeconds = Math.ceil((dateMs - Date.now()) / 1000)
+        if (diffSeconds > 0) {
+          apiError.retryAfter = diffSeconds
+        }
+      }
+    }
+  }
+
+  throw apiError
 }
 
 /**

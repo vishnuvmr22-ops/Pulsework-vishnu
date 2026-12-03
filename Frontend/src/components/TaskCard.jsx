@@ -1,8 +1,9 @@
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { useTasks } from "@/context/TasksContext"
+import { useAiCooldown } from "@/hooks/useAiCooldown"
 import { cn } from "@/lib/utils"
-import { Calendar, Paperclip, Trash2, Upload } from "lucide-react"
+import { Calendar, Paperclip, Sparkles, Trash2, Upload } from "lucide-react"
 
 const MAX_ATTACHMENTS = 5
 const MAX_ATTACHMENT_SIZE_BYTES = 5 * 1024 * 1024
@@ -37,14 +38,23 @@ const TaskCard = ({
   status,
   dueDate,
   attachments = [],
+  summary = null,
+  summaryGeneratedAt = null,
 }) => {
-  const { uploadAttachment, removeAttachment } = useTasks()
+  const { uploadAttachment, removeAttachment, summarizeTask } = useTasks()
   const fileInputRef = useRef(null)
 
   const [isUploading, setIsUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [removingId, setRemovingId] = useState(null)
   const [attachmentError, setAttachmentError] = useState(null)
+  const [isSummarizing, setIsSummarizing] = useState(false)
+  const {
+    isCoolingDown,
+    activeError: summaryError,
+    handleAiError,
+    clearError: clearSummaryError,
+  } = useAiCooldown()
 
   const priorityKey = priority?.toLowerCase()
   const priorityClasses = PRIORITY_STYLES[priorityKey] ?? PRIORITY_STYLES.medium
@@ -125,6 +135,25 @@ const TaskCard = ({
       setRemovingId(null)
     }
   }
+
+  const handleSummarize = async () => {
+    if (!id || isSummarizing || isCoolingDown) return
+    clearSummaryError()
+    setIsSummarizing(true)
+    try {
+      await summarizeTask(id, { force: Boolean(summary) })
+    } catch (error) {
+      handleAiError(error, "Failed to summarize task.")
+    } finally {
+      setIsSummarizing(false)
+    }
+  }
+
+  const formattedSummaryTime = (() => {
+    if (!summaryGeneratedAt) return null
+    const parsed = new Date(summaryGeneratedAt)
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toLocaleString()
+  })()
 
   return (
     <article className="flex min-w-0 flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs sm:p-5">
@@ -263,10 +292,40 @@ const TaskCard = ({
             </div>
           )}
         </div>
+
+        {(summary || summaryError) && (
+          <div className="space-y-2 border-t border-border pt-3">
+            {summaryError && (
+              <p
+                role="alert"
+                className="break-words rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-2 text-xs text-destructive"
+              >
+                {summaryError}
+              </p>
+            )}
+
+            {summary && (
+              <div className="space-y-1.5 rounded-lg border border-border bg-muted/40 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground">
+                  <span className="inline-flex items-center gap-1 text-foreground">
+                    <Sparkles className="size-3" />
+                    AI Summary
+                  </span>
+                  {formattedSummaryTime && (
+                    <span>Generated {formattedSummaryTime}</span>
+                  )}
+                </div>
+                <p className="whitespace-pre-line break-words text-xs leading-relaxed text-foreground">
+                  {summary}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <span className="rounded-md bg-muted px-2 py-0.5 font-medium text-foreground">
             {statusLabel}
           </span>
@@ -276,9 +335,25 @@ const TaskCard = ({
           </span>
         </div>
 
-        <Button type="button" variant="outline" size="sm">
-          View task
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!id || isSummarizing || isCoolingDown}
+            onClick={handleSummarize}
+          >
+            <Sparkles className="size-3.5" />
+            {isSummarizing
+              ? "Summarizing..."
+              : summary
+                ? "Refresh summary"
+                : "Summarize"}
+          </Button>
+          <Button type="button" variant="outline" size="sm">
+            View task
+          </Button>
+        </div>
       </div>
     </article>
   )

@@ -2,6 +2,27 @@ import multer from "multer"
 import { ZodError } from "zod"
 import env from "../config/env.js"
 
+const AI_ERROR_MESSAGES = {
+  429: "AI provider is busy. Please try again later.",
+  502: "AI summarization service failed. Please try again later.",
+  503: "AI service is unavailable. Please try again later.",
+  504: "AI service timed out. Please try again.",
+}
+
+/**
+ * Error representing an upstream or configuration failure in the AI service.
+ */
+export class AiServiceError extends Error {
+  constructor(statusCode = 502, message) {
+    const normalizedStatus = Object.hasOwn(AI_ERROR_MESSAGES, statusCode)
+      ? statusCode
+      : 502
+    super(message || AI_ERROR_MESSAGES[normalizedStatus])
+    this.name = "AiServiceError"
+    this.statusCode = normalizedStatus
+  }
+}
+
 /**
  * Handles unmatched routes by forwarding a 404 error to the global error handler.
  */
@@ -68,6 +89,14 @@ export const errorHandler = (err, _req, res, _next) => {
   } else if (err.name === "CloudinaryError") {
     statusCode = 502
     message = "Image storage service failed. Please try again later."
+  } else if (err instanceof AiServiceError || err.name === "AiServiceError") {
+    statusCode = Object.hasOwn(AI_ERROR_MESSAGES, err.statusCode)
+      ? err.statusCode
+      : 502
+    message =
+      statusCode === 503 && err.message === "AI service is not configured"
+        ? "AI service is not configured"
+        : AI_ERROR_MESSAGES[statusCode]
   } else if (err.name === "CorsError" || statusCode === 403) {
     statusCode = 403
     message = err.message || "Origin not allowed by CORS"

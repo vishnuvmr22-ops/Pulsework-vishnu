@@ -7,6 +7,7 @@ import {
   useState,
 } from "react"
 import { useAuth } from "@/context/AuthContext"
+import { summarizeTask as summarizeTaskApi } from "@/services/aiService"
 import {
   createTask,
   deleteAttachment as deleteTaskAttachmentApi,
@@ -179,6 +180,14 @@ export const TasksProvider = ({ children }) => {
     return updatedTask
   }
 
+  const summarizeTask = async (taskId, options = {}) => {
+    const result = await summarizeTaskApi(taskId, options)
+    setTasks((prev) =>
+      prev.map((task) => (task.id === result.task.id ? result.task : task))
+    )
+    return result
+  }
+
   return (
     <TasksContext.Provider
       value={{
@@ -193,6 +202,7 @@ export const TasksProvider = ({ children }) => {
         importTasks,
         uploadAttachment,
         removeAttachment,
+        summarizeTask,
       }}
     >
       {children}

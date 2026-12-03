@@ -1,6 +1,5 @@
-import axios from "axios"
 import { z } from "zod"
-import { backendClient } from "@/lib/apiClient"
+import { backendClient, rethrowApiError } from "@/lib/apiClient"
 import { taskSchema } from "@/schemas/taskSchema"
 
 const attachmentSchema = z.object({
@@ -23,6 +22,8 @@ export const backendTaskSchema = z.object({
   status: z.enum(["todo", "in-progress", "done"]),
   dueDate: z.string(),
   attachments: z.array(attachmentSchema).default([]),
+  summary: z.string().nullable().optional(),
+  summaryGeneratedAt: z.string().nullable().optional(),
   owner: z.string().optional(),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
@@ -37,31 +38,6 @@ const taskItemResponseSchema = z.object({
   success: z.literal(true),
   data: backendTaskSchema,
 })
-
-function rethrowApiError(error, fallbackMessage) {
-  if (axios.isCancel(error) || error?.code === "ERR_CANCELED") {
-    throw error
-  }
-  if (error?.code === "ECONNABORTED") {
-    throw new Error("Backend request timed out. Please try again.", {
-      cause: error,
-    })
-  }
-
-  const serverDetails = error?.response?.data?.details
-  const detailMessage = Array.isArray(serverDetails)
-    ? serverDetails[0]?.message
-    : undefined
-  const serverMessage = error?.response?.data?.message
-
-  const message =
-    detailMessage ||
-    serverMessage ||
-    (error instanceof Error && error.message) ||
-    fallbackMessage
-
-  throw new Error(message, { cause: error })
-}
 
 /**
  * Fetches workspace tasks from the PulseWorks backend API.

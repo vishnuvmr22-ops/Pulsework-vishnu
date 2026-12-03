@@ -101,6 +101,16 @@ const taskSchema = new mongoose.Schema(
         message: "A task can have at most 5 attachments",
       },
     },
+    summary: {
+      type: String,
+      default: null,
+      trim: true,
+      maxlength: [1000, "Summary must be at most 1000 characters"],
+    },
+    summaryGeneratedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

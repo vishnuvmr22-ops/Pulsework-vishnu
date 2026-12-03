@@ -6,6 +6,7 @@ import env from "./config/env.js"
 import { errorHandler, notFound } from "./middleware/errorHandler.js"
 import apiRateLimiter from "./middleware/rateLimiter.js"
 import sanitizeRequest from "./middleware/sanitize.js"
+import aiRoutes from "./routes/aiRoutes.js"
 import authRoutes from "./routes/authRoutes.js"
 import healthRoutes from "./routes/healthRoutes.js"
 import taskRoutes from "./routes/taskRoutes.js"
@@ -28,6 +29,7 @@ const corsOptions = {
   credentials: true,
   methods: ["GET", "POST", "PATCH", "PUT", "DELETE"],
   allowedHeaders: ["Content-Type", "Authorization"],
+  exposedHeaders: ["Retry-After"],
 }
 
 /**
@@ -88,6 +90,7 @@ app.use("/api/health", healthRoutes)
 app.use("/api/auth", authRoutes)
 app.use("/api/tasks", taskRoutes)
 app.use("/api/users", userRoutes)
+app.use("/api/ai", aiRoutes)
 
 app.use(notFound)
 app.use(errorHandler)
