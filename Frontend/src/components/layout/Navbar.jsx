@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Activity, LogOut, Menu, X } from "lucide-react"
+import NotificationBell from "@/components/NotificationBell"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/context/AuthContext"
 import { env } from "@/lib/env"
@@ -51,7 +52,8 @@ const Navbar = ({ isSidebarOpen = false, onToggleSidebar }) => {
 
       {user && (
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <span className="max-w-24 truncate text-xs font-medium text-foreground sm:max-w-48 sm:text-sm">
+          <NotificationBell />
+          <span className="max-w-20 truncate text-xs font-medium text-foreground sm:max-w-48 sm:text-sm">
             {user.name}
           </span>
           <span

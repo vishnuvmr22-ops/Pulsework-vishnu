@@ -1,11 +1,12 @@
 import { NavLink } from "react-router-dom"
-import { BarChart3, CheckSquare, Settings, Users, X } from "lucide-react"
+import { BarChart3, CheckSquare, MessageSquare, Settings, Users, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/context/AuthContext"
 import { cn } from "@/lib/utils"
 
 const BASE_NAV_ITEMS = [
   { label: "Tasks", to: "/tasks", icon: CheckSquare },
+  { label: "Chat", to: "/chat", icon: MessageSquare },
   { label: "Analytics", to: "/analytics", icon: BarChart3 },
   { label: "Settings", to: "/settings", icon: Settings },
 ]

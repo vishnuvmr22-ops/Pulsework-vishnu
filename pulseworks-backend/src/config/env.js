@@ -58,6 +58,18 @@ const envSchema = z.object({
     emptyToUndefined,
     z.coerce.number().int().min(1).max(120000).default(20000)
   ),
+  SOCKET_RATE_LIMIT_PER_MIN: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(200).default(20)
+  ),
+  SOCKET_MAX_CONNECTIONS_PER_USER: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(50).default(5)
+  ),
+  ACTIVITY_TTL_DAYS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(365).default(30)
+  ),
 }).refine((data) => !data.OPENAI_API_KEY || Boolean(data.AI_MODEL), {
   path: ["AI_MODEL"],
   error: "AI_MODEL is required when OPENAI_API_KEY is set",
@@ -110,6 +122,11 @@ export const env = {
     model: parsedEnv.data.AI_MODEL,
     timeoutMs: parsedEnv.data.AI_TIMEOUT_MS,
   },
+  socket: {
+    rateLimitPerMin: parsedEnv.data.SOCKET_RATE_LIMIT_PER_MIN,
+    maxConnectionsPerUser: parsedEnv.data.SOCKET_MAX_CONNECTIONS_PER_USER,
+  },
+  activityTtlDays: parsedEnv.data.ACTIVITY_TTL_DAYS,
 }
 
 export default env

@@ -4,8 +4,8 @@ Workspace task and operations dashboard built with Vite, React, Tailwind CSS v4,
 
 ## Tech Stack
 
-- **Frontend**: React 19, Vite 8 (JavaScript), React Router, Tailwind CSS v4, shadcn/ui (`base-nova`), React Hook Form, Zod, Axios
-- **Backend**: Node.js (ES modules), Express 5, Mongoose (MongoDB), Zod, Helmet, CORS, `express-rate-limit`, `bcryptjs`, `jsonwebtoken`, `cookie-parser`, `dotenv`, `multer`, `cloudinary`, `file-type`
+- **Frontend**: React 19, Vite 8 (JavaScript), React Router, Tailwind CSS v4, shadcn/ui (`base-nova`), React Hook Form, Zod, Axios, `socket.io-client`
+- **Backend**: Node.js (ES modules), Express 5, Mongoose (MongoDB), Socket.io, Zod, Helmet, CORS, `express-rate-limit`, `bcryptjs`, `jsonwebtoken`, `cookie-parser`, `dotenv`, `multer`, `cloudinary`, `file-type`
 
 ## Frontend Setup
 
@@ -74,6 +74,9 @@ Workspace task and operations dashboard built with Vite, React, Tailwind CSS v4,
 | `SEED_ADMIN_NAME` | Optional display name used by `npm run seed:admin` | `<admin-name>` |
 | `SEED_ADMIN_EMAIL` | Optional email used by `npm run seed:admin` | `<admin-email>` |
 | `SEED_ADMIN_PASSWORD` | Optional password (min 8 chars) used by `npm run seed:admin` | `<keep-private>` |
+| `SOCKET_RATE_LIMIT_PER_MIN` | Optional per-socket chat messages per minute limit | Defaults to `20` |
+| `SOCKET_MAX_CONNECTIONS_PER_USER` | Optional max concurrent Socket.io connections per user | Defaults to `5` |
+| `ACTIVITY_TTL_DAYS` | Optional MongoDB TTL retention window for activity records | Defaults to `30` |
 
 ### Authentication & Security Flow
 
@@ -113,6 +116,24 @@ Workspace task and operations dashboard built with Vite, React, Tailwind CSS v4,
 | `DELETE` | `/api/tasks/:id` | Authenticated | Delete a task and its Cloudinary attachments (own task for members) |
 | `POST` | `/api/tasks/:id/attachments` | Authenticated | Upload an image attachment (`file` field, max 5 MB, JPEG/PNG/WebP/GIF, max 5 per task) |
 | `DELETE` | `/api/tasks/:id/attachments/:attachmentId` | Authenticated | Delete an attachment from Cloudinary and remove it from the task |
+| `GET` | `/api/activity` | Authenticated | List activity feed events newest first (paginated, max `limit=50`; scoped to own tasks for members, all for admins) |
+| `GET` | `/api/chat/messages` | Authenticated | List workspace chat message history newest first (paginated, max `limit=50`) |
+
+### Real-Time Activity Feed, Notifications & Workspace Chat (Socket.io)
+
+- **Server & Transport**: `server.js` wraps Express `app` in `http.createServer(app)` and attaches Socket.io (`cors` restricted to `CLIENT_ORIGIN` with `credentials: true`, `maxHttpBufferSize` 16 KB, graceful `SIGINT`/`SIGTERM` shutdown). `app.js` stays free of port or socket bindings.
+- **Socket Authentication**: Handshake middleware reads the `pw_token` HttpOnly cookie, verifies the JWT, loads the user from MongoDB, rejects missing/invalid/deleted users, enforces `SOCKET_MAX_CONNECTIONS_PER_USER`, and attaches only `{ id, name, role }` to `socket.data.user`.
+- **Rooms & Privacy Rules**:
+  - Every authenticated socket joins `user:<id>` and `workspace`; admins also join `admin`.
+  - **Activity Feed**: Task creation, updates, status changes, deletions, attachment uploads/removals, AI summaries, and admin role changes persist to MongoDB (`Activity` with TTL index) and emit `activity:new` only to `user:<targetUserId>` and `admin` (via a single chained `.to(...)` emit). Members never receive other members' task activity.
+  - **Personal Notifications**: `notification:new` is emitted strictly to `user:<id>` when an admin updates a user's role or modifies/deletes a member's task.
+  - **Workspace Chat (`/chat`)**: Shared `workspace` room backed by MongoDB `Message` documents. Incoming messages are validated with Zod (`1–500` chars), stripped of HTML tags and control characters, rate-limited per socket (`SOCKET_RATE_LIMIT_PER_MIN`), and attributed strictly from `socket.data.user`.
+- **Socket Events**:
+  - `chat:send` (client → server, with acknowledgement callback `{ success, message }`)
+  - `chat:message` (server → `workspace` room)
+  - `activity:new` (server → `user:<targetUserId>` + `admin` room)
+  - `notification:new` (server → `user:<id>` room)
+- **Live Session Sync & UI**: Logging out or deleting a user disconnects all of that user's active sockets across tabs, and admin role changes immediately add/remove the `admin` room on live sockets. Frontend `SocketContext` connects only when logged in, renders all text strictly as plain JSX, and powers the `Navbar` `NotificationBell`, collapsible `ActivityFeedPanel` on `TasksPage`, status selector on `TaskCard`, and `/chat` `ChatPage`.
 
 ### Task Attachment Uploads
 

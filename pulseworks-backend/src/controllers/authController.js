@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken"
 import env from "../config/env.js"
 import { AUTH_COOKIE_NAME } from "../middleware/auth.js"
 import User from "../models/User.js"
+import { disconnectUserSockets } from "../sockets/io.js"
 
 const MAX_FAILED_LOGIN_ATTEMPTS = 5
 const LOCK_DURATION_MS = 15 * 60 * 1000
@@ -145,7 +146,19 @@ export const login = async (req, res, next) => {
 /**
  * Clears the authentication cookie to log out the current user.
  */
-export const logout = (_req, res) => {
+export const logout = (req, res) => {
+  const token = req.cookies?.[AUTH_COOKIE_NAME]
+  if (token) {
+    try {
+      const decoded = jwt.verify(token, env.jwt.secret)
+      if (decoded?.id) {
+        disconnectUserSockets(decoded.id)
+      }
+    } catch {
+      // Ignore invalid or expired tokens during logout so cookie clearing always succeeds.
+    }
+  }
+
   res.clearCookie(AUTH_COOKIE_NAME, getBaseCookieOptions())
   res.status(200).json({ success: true, message: "Logged out successfully" })
 }

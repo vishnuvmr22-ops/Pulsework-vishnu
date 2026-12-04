@@ -80,6 +80,24 @@ export async function createTask(taskInput) {
 }
 
 /**
+ * Partially updates a task by ID on the PulseWorks backend API.
+ */
+export async function updateTask(taskId, updates) {
+  try {
+    const response = await backendClient.patch(`/api/tasks/${taskId}`, updates)
+
+    const parsed = taskItemResponseSchema.safeParse(response.data)
+    if (!parsed.success) {
+      throw new Error("Backend returned an unexpected task update format.")
+    }
+
+    return parsed.data.data
+  } catch (error) {
+    rethrowApiError(error, "Failed to update task.")
+  }
+}
+
+/**
  * Deletes a task by ID on the PulseWorks backend API.
  */
 export async function deleteTask(taskId) {

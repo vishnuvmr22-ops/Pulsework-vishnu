@@ -13,6 +13,7 @@ import {
   deleteAttachment as deleteTaskAttachmentApi,
   deleteTask,
   getTasks,
+  updateTask as updateTaskApi,
   uploadAttachment as uploadTaskAttachmentApi,
 } from "@/services/tasksService"
 
@@ -188,6 +189,14 @@ export const TasksProvider = ({ children }) => {
     return result
   }
 
+  const updateTaskStatus = async (taskId, status) => {
+    const updatedTask = await updateTaskApi(taskId, { status })
+    setTasks((prev) =>
+      prev.map((task) => (task.id === updatedTask.id ? updatedTask : task))
+    )
+    return updatedTask
+  }
+
   return (
     <TasksContext.Provider
       value={{
@@ -203,6 +212,7 @@ export const TasksProvider = ({ children }) => {
         uploadAttachment,
         removeAttachment,
         summarizeTask,
+        updateTaskStatus,
       }}
     >
       {children}

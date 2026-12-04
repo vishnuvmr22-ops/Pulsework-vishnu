@@ -3,6 +3,11 @@ import { deleteCloudinaryAsset } from "../config/cloudinary.js"
 import { sanitizeValue } from "../middleware/sanitize.js"
 import Task from "../models/Task.js"
 import User from "../models/User.js"
+import {
+  emitUserNotification,
+  recordAndEmitActivity,
+} from "../services/activityService.js"
+import { disconnectUserSockets, refreshUserRooms } from "../sockets/io.js"
 
 const userQuerySchema = z
   .object({
@@ -70,6 +75,25 @@ export const updateUserRole = async (req, res, next) => {
       return next(createHttpError(404, "User not found"))
     }
 
+    const summary = `${req.user.name} updated ${user.name}'s role to ${user.role}`
+    await recordAndEmitActivity({
+      actor: req.user,
+      targetUserId: user._id,
+      type: "role_updated",
+      entityId: user._id,
+      title: user.name,
+      summary,
+    })
+
+    emitUserNotification(user._id, {
+      type: "role_updated",
+      title: "Role updated",
+      message: `Your role was changed to ${user.role} by ${req.user.name}.`,
+      entityId: user._id,
+    })
+
+    await refreshUserRooms(user._id, user.role)
+
     res.status(200).json({ success: true, data: user })
   } catch (err) {
     next(err)
@@ -103,6 +127,8 @@ export const deleteUser = async (req, res, next) => {
 
     await Task.deleteMany({ owner: user._id })
     await user.deleteOne()
+
+    disconnectUserSockets(user._id)
 
     res.status(200).json({
       success: true,

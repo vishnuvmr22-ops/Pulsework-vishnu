@@ -1,4 +1,5 @@
 import Task from "../models/Task.js"
+import { recordAndEmitActivity } from "../services/activityService.js"
 import {
   summarizeTask as generateTaskSummary,
   summarizeWorkload as generateWorkloadSummary,
@@ -36,6 +37,15 @@ export const summarizeTask = async (req, res, next) => {
     task.summary = summary
     task.summaryGeneratedAt = new Date()
     await task.save()
+
+    await recordAndEmitActivity({
+      actor: req.user,
+      targetUserId: task.owner || req.user._id,
+      type: "summary_generated",
+      entityId: task._id,
+      title: task.title,
+      summary: `${req.user.name} generated an AI summary for "${task.title}"`,
+    })
 
     return res.status(200).json({
       success: true,

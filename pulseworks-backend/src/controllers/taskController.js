@@ -2,6 +2,10 @@ import Task from "../models/Task.js"
 import { deleteCloudinaryAsset, uploadImageBuffer } from "../config/cloudinary.js"
 import { sanitizeValue } from "../middleware/sanitize.js"
 import { taskQuerySchema } from "../schemas/taskSchema.js"
+import {
+  notifyOwnerIfAdminAction,
+  recordAndEmitActivity,
+} from "../services/activityService.js"
 
 const MAX_ATTACHMENTS_PER_TASK = 5
 const SUMMARY_INVALIDATING_FIELDS = [
@@ -47,6 +51,16 @@ export const createTask = async (req, res, next) => {
     }
 
     const task = await Task.create(payload)
+
+    await recordAndEmitActivity({
+      actor: req.user,
+      targetUserId: task.owner || req.user._id,
+      type: "task_created",
+      entityId: task._id,
+      title: task.title,
+      summary: `${req.user.name} created task "${task.title}"`,
+    })
+
     res.status(201).json({ success: true, data: task })
   } catch (err) {
     next(err)
@@ -111,24 +125,45 @@ export const getTaskById = async (req, res, next) => {
  */
 export const updateTask = async (req, res, next) => {
   try {
+    const task = await Task.findOne(buildTaskAccessFilter(req, { _id: req.params.id }))
+    if (!task) {
+      return next(createHttpError(404, "Task not found"))
+    }
+
+    const previousStatus = task.status
     const updates = pickTaskFields(req.body)
     if (SUMMARY_INVALIDATING_FIELDS.some((field) => updates[field] !== undefined)) {
       updates.summary = null
       updates.summaryGeneratedAt = null
     }
 
-    const task = await Task.findOneAndUpdate(
-      buildTaskAccessFilter(req, { _id: req.params.id }),
-      updates,
-      {
-        returnDocument: "after",
-        runValidators: true,
-      }
-    )
+    Object.assign(task, updates)
+    await task.save()
 
-    if (!task) {
-      return next(createHttpError(404, "Task not found"))
-    }
+    const isStatusChanged =
+      updates.status !== undefined && updates.status !== previousStatus
+    const activityType = isStatusChanged ? "task_status_changed" : "task_updated"
+    const summary = isStatusChanged
+      ? `${req.user.name} changed "${task.title}" status from ${previousStatus} to ${task.status}`
+      : `${req.user.name} updated task "${task.title}"`
+
+    await recordAndEmitActivity({
+      actor: req.user,
+      targetUserId: task.owner || req.user._id,
+      type: activityType,
+      entityId: task._id,
+      title: task.title,
+      summary,
+    })
+
+    notifyOwnerIfAdminAction({
+      actor: req.user,
+      ownerId: task.owner,
+      type: activityType,
+      title: isStatusChanged ? "Task status updated" : "Task updated",
+      message: summary,
+      entityId: task._id,
+    })
 
     res.status(200).json({ success: true, data: task })
   } catch (err) {
@@ -153,6 +188,25 @@ export const deleteTask = async (req, res, next) => {
     }
 
     await task.deleteOne()
+
+    const summary = `${req.user.name} deleted task "${task.title}"`
+    await recordAndEmitActivity({
+      actor: req.user,
+      targetUserId: task.owner || req.user._id,
+      type: "task_deleted",
+      entityId: task._id,
+      title: task.title,
+      summary,
+    })
+
+    notifyOwnerIfAdminAction({
+      actor: req.user,
+      ownerId: task.owner,
+      type: "task_deleted",
+      title: "Task deleted",
+      message: summary,
+      entityId: task._id,
+    })
 
     res.status(200).json({
       success: true,
@@ -205,6 +259,25 @@ export const uploadTaskAttachment = async (req, res, next) => {
       return next(saveErr)
     }
 
+    const summary = `${req.user.name} attached "${req.file.originalname}" to "${task.title}"`
+    await recordAndEmitActivity({
+      actor: req.user,
+      targetUserId: task.owner || req.user._id,
+      type: "attachment_added",
+      entityId: task._id,
+      title: task.title,
+      summary,
+    })
+
+    notifyOwnerIfAdminAction({
+      actor: req.user,
+      ownerId: task.owner,
+      type: "attachment_added",
+      title: "Attachment added",
+      message: summary,
+      entityId: task._id,
+    })
+
     res.status(201).json({ success: true, data: task })
   } catch (err) {
     next(err)
@@ -226,9 +299,29 @@ export const deleteTaskAttachment = async (req, res, next) => {
       return next(createHttpError(404, "Attachment not found"))
     }
 
+    const attachmentName = attachment.originalName
     await deleteCloudinaryAsset(attachment.publicId)
     attachment.deleteOne()
     await task.save()
+
+    const summary = `${req.user.name} removed "${attachmentName}" from "${task.title}"`
+    await recordAndEmitActivity({
+      actor: req.user,
+      targetUserId: task.owner || req.user._id,
+      type: "attachment_removed",
+      entityId: task._id,
+      title: task.title,
+      summary,
+    })
+
+    notifyOwnerIfAdminAction({
+      actor: req.user,
+      ownerId: task.owner,
+      type: "attachment_removed",
+      title: "Attachment removed",
+      message: summary,
+      entityId: task._id,
+    })
 
     res.status(200).json({
       success: true,

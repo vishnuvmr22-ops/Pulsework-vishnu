@@ -1,4 +1,5 @@
 import { useState } from "react"
+import ActivityFeedPanel from "@/components/ActivityFeedPanel"
 import TaskCard from "@/components/TaskCard"
 import TaskForm from "@/components/TaskForm"
 import { Button } from "@/components/ui/button"
@@ -166,6 +167,8 @@ const TasksPage = () => {
           </Button>
         </div>
       </section>
+
+      <ActivityFeedPanel />
 
       {actionError && (
         <div

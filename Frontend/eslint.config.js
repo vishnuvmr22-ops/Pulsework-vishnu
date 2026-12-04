@@ -36,7 +36,7 @@ export default defineConfig([
     rules: {
       'react-refresh/only-export-components': [
         'error',
-        { allowExportNames: ['useTasks', 'useAuth'] },
+        { allowExportNames: ['useTasks', 'useAuth', 'useSocket'] },
       ],
     },
   },

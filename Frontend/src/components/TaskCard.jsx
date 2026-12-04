@@ -21,11 +21,14 @@ const PRIORITY_STYLES = {
   high: "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300",
 }
 
-const STATUS_LABELS = {
-  todo: "To Do",
-  "in-progress": "In Progress",
-  done: "Done",
-}
+const STATUS_OPTIONS = [
+  { value: "todo", label: "To Do" },
+  { value: "in-progress", label: "In Progress" },
+  { value: "done", label: "Done" },
+]
+
+const STATUS_SELECT_CLASSES =
+  "h-7 rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
 
 /**
  * Summary card for a task showing priority badge, attachments, status, and due date.
@@ -41,13 +44,16 @@ const TaskCard = ({
   summary = null,
   summaryGeneratedAt = null,
 }) => {
-  const { uploadAttachment, removeAttachment, summarizeTask } = useTasks()
+  const { uploadAttachment, removeAttachment, summarizeTask, updateTaskStatus } =
+    useTasks()
   const fileInputRef = useRef(null)
 
   const [isUploading, setIsUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [removingId, setRemovingId] = useState(null)
   const [attachmentError, setAttachmentError] = useState(null)
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
+  const [statusError, setStatusError] = useState(null)
   const [isSummarizing, setIsSummarizing] = useState(false)
   const {
     isCoolingDown,
@@ -58,7 +64,6 @@ const TaskCard = ({
 
   const priorityKey = priority?.toLowerCase()
   const priorityClasses = PRIORITY_STYLES[priorityKey] ?? PRIORITY_STYLES.medium
-  const statusLabel = STATUS_LABELS[status] ?? status
 
   const isAtLimit = attachments.length >= MAX_ATTACHMENTS
   const isUploadDisabled = !id || isAtLimit || isUploading
@@ -146,6 +151,24 @@ const TaskCard = ({
       handleAiError(error, "Failed to summarize task.")
     } finally {
       setIsSummarizing(false)
+    }
+  }
+
+  const handleStatusChange = async (event) => {
+    const nextStatus = event.target.value
+    if (!id || nextStatus === status || isUpdatingStatus) return
+    setStatusError(null)
+    setIsUpdatingStatus(true)
+    try {
+      await updateTaskStatus(id, nextStatus)
+    } catch (error) {
+      setStatusError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Failed to update task status."
+      )
+    } finally {
+      setIsUpdatingStatus(false)
     }
   }
 
@@ -324,35 +347,59 @@ const TaskCard = ({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          <span className="rounded-md bg-muted px-2 py-0.5 font-medium text-foreground">
-            {statusLabel}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Calendar className="size-3.5" />
-            {dueDate}
-          </span>
-        </div>
+      <div className="space-y-2 border-t border-border pt-3">
+        {statusError && (
+          <p role="alert" className="break-words text-xs text-destructive">
+            {statusError}
+          </p>
+        )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!id || isSummarizing || isCoolingDown}
-            onClick={handleSummarize}
-          >
-            <Sparkles className="size-3.5" />
-            {isSummarizing
-              ? "Summarizing..."
-              : summary
-                ? "Refresh summary"
-                : "Summarize"}
-          </Button>
-          <Button type="button" variant="outline" size="sm">
-            View task
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <label htmlFor={`task-status-${id || "unknown"}`} className="sr-only">
+              Status for {title}
+            </label>
+            <select
+              id={`task-status-${id || "unknown"}`}
+              aria-label={`Status for ${title}`}
+              value={status}
+              disabled={!id || isUpdatingStatus}
+              onChange={handleStatusChange}
+              className={STATUS_SELECT_CLASSES}
+            >
+              {STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {isUpdatingStatus && opt.value === status
+                    ? `${opt.label}...`
+                    : opt.label}
+                </option>
+              ))}
+            </select>
+            <span className="inline-flex items-center gap-1">
+              <Calendar className="size-3.5" />
+              {dueDate}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!id || isSummarizing || isCoolingDown}
+              onClick={handleSummarize}
+            >
+              <Sparkles className="size-3.5" />
+              {isSummarizing
+                ? "Summarizing..."
+                : summary
+                  ? "Refresh summary"
+                  : "Summarize"}
+            </Button>
+            <Button type="button" variant="outline" size="sm">
+              View task
+            </Button>
+          </div>
         </div>
       </div>
     </article>
