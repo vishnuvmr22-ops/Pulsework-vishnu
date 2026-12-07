@@ -1,0 +1,7 @@
+process.env.NODE_ENV = "test"
+process.env.JWT_SECRET = "test-only-jwt-secret-placeholder-32-chars"
+process.env.CLIENT_ORIGIN = "http://localhost:5173"
+process.env.CLOUDINARY_CLOUD_NAME = "test-cloud-name"
+process.env.CLOUDINARY_API_KEY = "test-cloudinary-api-key"
+process.env.CLOUDINARY_API_SECRET = "test-cloudinary-api-secret"
+process.env.MONGO_URI = "mongodb://127.0.0.1:27017/pulseworks_test_placeholder"

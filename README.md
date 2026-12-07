@@ -152,6 +152,47 @@ Workspace task and operations dashboard built with Vite, React, Tailwind CSS v4,
 
 > Never commit a real `.env` file. `.env` and `.env.*` (except `!.env.example`) are excluded in `.gitignore`.
 
+## Automated Tests, Coverage & Security Audit
+
+### Running Backend Tests (`pulseworks-backend/`)
+
+Integration tests use `Jest` (`--experimental-vm-modules`), `Supertest`, and `mongodb-memory-server` with isolated test placeholders (`tests/setup/jest.env.js`); `.env` loading is skipped whenever `NODE_ENV=test`, and a database connection guard ensures tests never connect to a development database.
+
+```bash
+cd pulseworks-backend
+
+# Run both unit suites (node:test) and integration suites (Jest)
+npm test
+
+# Run only node:test unit suites (AI service & Socket.io server)
+npm run test:unit
+
+# Run only Jest + Supertest HTTP integration suites
+npm run test:integration
+
+# Watch mode for Jest integration suites
+npm run test:watch
+
+# Generate controller & middleware coverage report (70% minimum threshold)
+npm run test:coverage
+```
+
+### What Is Tested
+
+- **Unit suites (`node:test`)**:
+  - `tests/ai.test.js`: OpenRouter prompt building, HTML/control-char stripping, workload limits, timeouts (`504`), provider error mapping (`429`/`502`/`503`), and `cleanText`.
+  - `tests/socket.test.js`: Handshake cookie auth rejection (missing/tampered), valid connection, member vs. admin `activity:new` room isolation, Zod/HTML/length chat validation, server-side sender attribution, per-socket rate limiting, and per-user connection caps.
+- **Integration suites (`Jest` + `Supertest` + `MongoMemoryServer`)**:
+  - `tests/integration/auth.test.js`: Register (`201`, duplicate `409`, validation `400`, forced `member` role, no password returned), login (`200` `HttpOnly` cookie, no body token, identical generic `401` errors, 5-failure lockout), `/api/auth/me` (missing/valid/tampered/expired), and logout cookie clearing.
+  - `tests/integration/tasks.test.js`: Task CRUD, pagination and priority/status filters, cached AI summary invalidation on patch, `400`/`401`/`404` handling, and mocked Cloudinary attachment uploads/deletes (valid PNG, fake `.png` magic-byte `400`, `>5 MB` `413`, 6th attachment rejection).
+  - `tests/integration/rbac.test.js`: Cross-member `404` task isolation, member `403` on `/api/users`, admin full task/user listing, role updates, cascading user deletion (with mocked Cloudinary cleanup), and self-demote/self-delete `400` guards.
+  - `tests/integration/security.test.js`: NoSQL `$`-key stripping, HTML `<script>` stripping, `>10 KB` JSON `413`, CSRF untrusted `Origin` `403`, CORS credentials headers, Helmet security headers, and `429` rate limiting.
+
+### Dependency Audit Status
+
+- **Frontend (`Frontend/`)**: `0` vulnerabilities (`npm audit` and `npm audit --omit=dev`) after running `npm audit fix`, moving `shadcn` CLI to `devDependencies`, and pinning `ws` via `overrides` (`^8.23.0`).
+- **Backend (`pulseworks-backend/`)**: `0` runtime vulnerabilities (`npm audit --omit=dev`). `npm audit` reports `18` moderate dev-only findings (`glob` and `minimatch` inside `jest`), which are intentionally left unforced so `jest` is not downgraded; they never run in production.
+
 ## Folder Structure
 
 ```text

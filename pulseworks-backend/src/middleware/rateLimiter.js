@@ -1,9 +1,13 @@
 import rateLimit, { ipKeyGenerator } from "express-rate-limit"
+import env from "../config/env.js"
 
 const AI_WINDOW_MS = 15 * 60 * 1000
 const AI_RATE_LIMIT = 10
 const AI_DAILY_CAP = 30
 const dailyAiUsage = new Map()
+
+const shouldSkipRateLimit = (req) =>
+  env.nodeEnv === "test" && req.get("x-test-rate-limit") !== "true"
 
 const getUtcDateKey = () => new Date().toISOString().slice(0, 10)
 
@@ -28,6 +32,7 @@ const apiRateLimiter = rateLimit({
   limit: 100,
   standardHeaders: "draft-8",
   legacyHeaders: false,
+  skip: shouldSkipRateLimit,
   message: {
     success: false,
     message: "Too many requests from this IP, please try again after 15 minutes.",
@@ -42,6 +47,7 @@ export const uploadRateLimiter = rateLimit({
   limit: 15,
   standardHeaders: "draft-8",
   legacyHeaders: false,
+  skip: shouldSkipRateLimit,
   message: {
     success: false,
     message: "Too many upload requests from this IP, please try again after 15 minutes.",
@@ -56,6 +62,7 @@ export const authRateLimiter = rateLimit({
   limit: 10,
   standardHeaders: "draft-8",
   legacyHeaders: false,
+  skip: shouldSkipRateLimit,
   message: {
     success: false,
     message: "Too many authentication attempts from this IP, please try again after 15 minutes.",
@@ -70,6 +77,7 @@ export const aiRateLimiter = rateLimit({
   limit: AI_RATE_LIMIT,
   standardHeaders: "draft-8",
   legacyHeaders: false,
+  skip: shouldSkipRateLimit,
   keyGenerator: getUserOrIpKey,
   handler: (req, res, _next, options) => {
     const resetMs = req.rateLimit?.resetTime
@@ -90,6 +98,10 @@ export const aiRateLimiter = rateLimit({
  * In-memory daily cap limiting each authenticated user to 30 AI requests per UTC day.
  */
 export const aiDailyCap = (req, res, next) => {
+  if (shouldSkipRateLimit(req)) {
+    return next()
+  }
+
   const userKey = getUserOrIpKey(req)
   const today = getUtcDateKey()
   const existing = dailyAiUsage.get(userKey)

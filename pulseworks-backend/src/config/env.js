@@ -4,7 +4,9 @@ import dotenv from "dotenv"
 import { z } from "zod"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-dotenv.config({ path: path.resolve(__dirname, "../../.env") })
+if (process.env.NODE_ENV !== "test") {
+  dotenv.config({ path: path.resolve(__dirname, "../../.env") })
+}
 
 const emptyToUndefined = (val) =>
   typeof val === "string" && val.trim() === "" ? undefined : val
